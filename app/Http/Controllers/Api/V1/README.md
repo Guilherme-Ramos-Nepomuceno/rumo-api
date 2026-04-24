@@ -1,0 +1,45 @@
+# API V1 - Documentação Técnica
+
+Este módulo contém os controladores responsáveis pela interface de comunicação REST do sistema Rumo.
+
+## Autenticação
+
+Gerenciamento de tokens via Laravel Sanctum com expiração forçada de 24 horas.
+
+### Endpoints
+- `POST /auth/register`: Criação de novo usuário.
+- `POST /auth/login`: Autenticação e retorno de Bearer Token.
+- `GET /auth/me`: Retorna os dados do usuário autenticado.
+
+---
+
+## Tarefas (Tasks)
+
+O coração do sistema. As tarefas são sincronizadas em background pelo frontend.
+
+### Regras de Negócio
+- Uma tarefa só pode ser movida para `completed` através do endpoint `/complete`, que exige dados de satisfação e dificuldade.
+- Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
+
+### Exemplos de Chamada
+```bash
+# Completar uma tarefa
+POST /api/v1/tasks/{uuid}/complete
+Payload: { "actual_difficulty": "medium", "actual_satisfaction": 5 }
+```
+
+---
+
+## Categorias
+
+Permite organizar as tarefas por etiquetas coloridas.
+
+### Regras de Negócio
+- Categorias com `is_system = true` não podem ser deletadas.
+- Usuários podem criar categorias personalizadas que serão mescladas na listagem geral.
+
+---
+
+## Middlewares de Segurança
+
+- `ValidateTokenExpiration`: Intercepta cada request para garantir que o token não tenha mais de 24 horas de inatividade. Caso positivo, retorna `401 Unauthorized`.

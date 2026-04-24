@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\TaskResource;
+use App\Models\Task;
+use App\Services\TaskProgressService;
+use App\Services\KanbanSortService;
+use App\Services\TaskRecurrenceService;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class TaskController extends Controller
+{
+    protected $progressService;
+    protected $sortService;
+    protected $recurrenceService;
+
+    public function __construct(
+        TaskProgressService $progressService,
+        KanbanSortService $sortService,
+        TaskRecurrenceService $recurrenceService
+    ) {
+        $this->progressService = $progressService;
+        $this->sortService = $sortService;
+        $this->recurrenceService = $recurrenceService;
+    }
+
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $tasks = $user->tasks()
+            ->with(['category', 'subtasks'])
+            ->where('status', '!=', 'completed')
+            ->orderBy('order')
+            ->get();
+
+        $categories = $user->categories()->get();
+        $activityCount = $user->tasks()->where('status', 'completed')->count();
+
+        return response()->json([
+            'data' => TaskResource::collection($tasks),
+            'categories' => $categories,
+            'activity_count' => $activityCount
+        ]);
+    }
+
+    public function history(Request $request)
+    {
+        $query = $request->user()->tasks()
+            ->with(['category', 'subtasks'])
+            ->where('status', 'completed');
+
+        if ($request->has('start_date')) {
+            $query->where('completed_at', '>=', $request->start_date);
+        }
+
+        if ($request->has('end_date')) {
+            $query->where('completed_at', '<=', $request->end_date);
+        }
+
+        return TaskResource::collection($query->get());
+    }
+
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'status' => 'nullable|in:pending,in-progress,paused,completed',
+            'importance' => 'required|string',
+            'category_id' => 'nullable|string',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date',
+            'estimated_time' => 'nullable|integer',
+            'expected_difficulty' => 'nullable|string',
+            'expected_satisfaction' => 'nullable|integer',
+            'is_periodic' => 'boolean',
+            'periodic_value' => 'nullable|integer',
+            'periodic_unit' => 'nullable|in:days,weeks,months',
+            'subtasks' => 'nullable|array',
+            'subtasks.*.title' => 'required|string',
+            'subtasks.*.estimated_time' => 'required|integer',
+        ]);
+
+        $data['category_id'] = \App\Models\Category::resolveId($data['category_id'] ?? null);
+
+        return DB::transaction(function () use ($data, $request) {
+            $task = $request->user()->tasks()->create(collect($data)->except('subtasks')->toArray());
+
+            if (isset($data['subtasks'])) {
+                foreach ($data['subtasks'] as $index => $subtaskData) {
+                    $task->subtasks()->create(array_merge($subtaskData, ['order' => $index]));
+                }
+            }
+
+            $this->progressService->updateTaskProgress($task);
+
+            return new TaskResource($task->load('subtasks'));
+        });
+    }
+
+    public function show(Task $task)
+    {
+        Gate::authorize('view', $task);
+        return new TaskResource($task->load(['category', 'subtasks']));
+    }
+
+    public function update(Request $request, Task $task)
+    {
+        Gate::authorize('update', $task);
+
+        $data = $request->validate([
+            'title' => 'string|max:255',
+            'description' => 'nullable|string',
+            'status' => 'in:pending,in-progress,paused,completed',
+            'importance' => 'string',
+            'category_id' => 'nullable|string', // Flexível
+            'progress' => 'integer|min:0|max:100',
+            'actual_difficulty' => 'nullable|string',
+            'actual_satisfaction' => 'nullable|integer',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+            'start_time' => 'nullable|string',
+            'end_time' => 'nullable|string',
+            'estimated_time' => 'nullable|integer',
+            'elapsed_time' => 'nullable|integer',
+            'is_periodic' => 'nullable|boolean',
+            'periodic_value' => 'nullable|integer',
+            'periodic_unit' => 'nullable|in:days,weeks,months',
+            'current_subtask_index' => 'nullable|integer',
+            'subtasks' => 'nullable|array',
+            'subtasks.*.id' => 'nullable|uuid',
+            'subtasks.*.title' => 'required|string',
+            'subtasks.*.estimated_time' => 'required|integer',
+            'subtasks.*.completed' => 'boolean',
+        ]);
+
+        if (array_key_exists('category_id', $data)) {
+            $data['category_id'] = \App\Models\Category::resolveId($data['category_id']);
+        }
+
+        return DB::transaction(function () use ($task, $data) {
+            $taskData = collect($data)->except('subtasks')->toArray();
+            
+            // Se o status mudar para completed e não tiver data de conclusão, define agora
+            if (isset($taskData['status']) && $taskData['status'] === 'completed' && !$task->completed_at) {
+                $taskData['completed_at'] = now();
+            }
+
+            $task->update($taskData);
+
+            if (isset($data['subtasks'])) {
+                $incomingIds = collect($data['subtasks'])->pluck('id')->filter()->toArray();
+                
+                // Remover subtasks que não estão no payload
+                $task->subtasks()->whereNotIn('id', $incomingIds)->delete();
+
+                foreach ($data['subtasks'] as $index => $subtaskData) {
+                    // Limpar dados de subtask para evitar conflitos de massa
+                    $subDataClean = collect($subtaskData)->except(['task_id', 'created_at', 'updated_at'])->toArray();
+
+                    if (isset($subtaskData['id'])) {
+                        $task->subtasks()->where('id', $subtaskData['id'])->update(
+                            array_merge($subDataClean, ['order' => $index])
+                        );
+                    } else {
+                        $task->subtasks()->create(
+                            array_merge($subDataClean, ['order' => $index])
+                        );
+                    }
+                }
+                
+                // Recalcular progresso
+                $this->progressService->updateTaskProgress($task);
+            }
+
+            // Se o status mudou para completed, disparar lógica de conclusão e recorrência
+            if ($task->status === 'completed') {
+                $task->subtasks()->where('completed', false)->update([
+                    'completed' => true,
+                    'completed_at' => now()
+                ]);
+                $this->recurrenceService->handleRecurrence($task);
+            }
+
+            return new TaskResource($task->load('subtasks'));
+        });
+    }
+
+    public function complete(Request $request, Task $task)
+    {
+        Gate::authorize('update', $task);
+
+        $data = $request->validate([
+            'actual_difficulty' => 'required|string',
+            'actual_satisfaction' => 'required|integer',
+        ]);
+
+        return DB::transaction(function () use ($task, $data) {
+            $task->update(array_merge($data, [
+                'status' => 'completed',
+                'progress' => 100,
+                'completed_at' => now(),
+            ]));
+
+            // Marcar subtasks restantes como completas
+            $task->subtasks()->where('completed', false)->update([
+                'completed' => true,
+                'completed_at' => now()
+            ]);
+
+            // Trata recorrência
+            $this->recurrenceService->handleRecurrence($task);
+
+            return new TaskResource($task);
+        });
+    }
+
+    public function reorder(Request $request)
+    {
+        $data = $request->validate([
+            'items' => 'required|array',
+            'items.*.id' => 'required|uuid|exists:tasks,id',
+            'items.*.order' => 'required|integer',
+            'items.*.status' => 'required|string',
+        ]);
+
+        $this->sortService->reorderTasks($data['items']);
+
+        return response()->json(['message' => 'Tasks reordered successfully']);
+    }
+
+    public function destroy(Task $task)
+    {
+        Gate::authorize('delete', $task);
+        $task->delete();
+        return response()->json(null, 204);
+    }
+}

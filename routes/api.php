@@ -1,0 +1,47 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\SubtaskController;
+use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\StatsController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function () {
+    
+    // Auth Routes
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/login', [AuthController::class, 'login']);
+
+    // Protected Routes
+    Route::middleware(['auth:sanctum', 'token.expire'])->group(function () {
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        // Tasks
+        Route::get('/tasks', [TaskController::class, 'index']);
+        Route::get('/tasks/history', [TaskController::class, 'history']);
+        Route::post('/tasks', [TaskController::class, 'store']);
+        Route::get('/tasks/{task}', [TaskController::class, 'show']);
+        Route::put('/tasks/{task}', [TaskController::class, 'update']);
+        Route::delete('/tasks/{task}', [TaskController::class, 'destroy']);
+        
+        Route::patch('/tasks/reorder', [TaskController::class, 'reorder']);
+        Route::post('/tasks/{task}/complete', [TaskController::class, 'complete']);
+        
+        // Stats
+        Route::get('/stats/activity', [StatsController::class, 'activity']);
+        Route::get('/stats/performance', [StatsController::class, 'performance']);
+
+        // Global Sync
+        Route::post('/sync', [\App\Http\Controllers\Api\V1\SyncController::class, 'sync']);
+
+        // Subtasks
+        Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
+
+        // Categories
+        Route::get('/categories', [CategoryController::class, 'index']);
+        Route::post('/categories', [CategoryController::class, 'store']);
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
+    });
+});

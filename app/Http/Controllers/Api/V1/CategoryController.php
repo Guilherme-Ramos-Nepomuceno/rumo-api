@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\CategoryResource;
+use App\Models\Category;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+
+class CategoryController extends Controller
+{
+    public function index(Request $request)
+    {
+        $categories = Category::where('user_id', $request->user()->id)
+            ->orWhere('is_system', true)
+            ->get();
+
+        return CategoryResource::collection($categories);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'label' => 'required|string|max:100',
+            'icon' => 'nullable|string',
+            'color' => 'nullable|string',
+        ]);
+
+        $exists = $request->user()->categories()
+            ->where('label', $data['label'])
+            ->exists();
+
+        if ($exists) {
+            return response()->json(['message' => 'Você já possui uma categoria com este nome.'], 422);
+        }
+
+        $category = $request->user()->categories()->create($data);
+
+        return new CategoryResource($category);
+    }
+
+    public function destroy(Category $category)
+    {
+        Gate::authorize('delete', $category);
+        
+        if ($category->is_system) {
+            return response()->json(['message' => 'System categories cannot be deleted'], 403);
+        }
+
+        $category->delete();
+        return response()->json(null, 204);
+    }
+}

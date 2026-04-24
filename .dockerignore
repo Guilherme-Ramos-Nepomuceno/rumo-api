@@ -1,0 +1,48 @@
+# ─── VCS ──────────────────────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+
+# ─── Docker ────────────────────────────────────────────────────────────────────
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# ─── Node / frontend ───────────────────────────────────────────────────────────
+node_modules
+npm-debug.log
+.npmrc
+
+# ─── PHP / Composer ────────────────────────────────────────────────────────────
+vendor
+composer.phar
+
+# ─── Laravel caches (rebuilt no container) ────────────────────────────────────
+bootstrap/cache/*.php
+storage/logs/*.log
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+
+# ─── Ambiente e segredos ───────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ─── Testes / CI ───────────────────────────────────────────────────────────────
+tests
+phpunit.xml
+.phpunit.cache
+.phpunit.result.cache
+build.log
+
+# ─── IDE / Sistema ─────────────────────────────────────────────────────────────
+.idea
+.vscode
+*.DS_Store
+Thumbs.db
+
+# ─── Docs ──────────────────────────────────────────────────────────────────────
+README.md
+PRD.md
+*.md
