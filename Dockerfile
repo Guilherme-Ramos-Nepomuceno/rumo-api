@@ -146,6 +146,13 @@ RUN { \
 COPY --from=vendor /usr/bin/composer /usr/bin/composer
 RUN composer install --no-interaction --no-progress --no-scripts --prefer-dist --ignore-platform-reqs
 
+# Em dev, o OPcache deve revalidar os arquivos em disco a cada request
+# (necessário porque o código é montado via volume — validate_timestamps=0 em prod
+#  significa que o container nunca detecta alterações nos arquivos PHP)
+RUN echo "opcache.validate_timestamps=1" >> /usr/local/etc/php/conf.d/opcache.ini \
+    && echo "opcache.revalidate_freq=0" >> /usr/local/etc/php/conf.d/opcache.ini
+
 USER www
+
 
 CMD ["php-fpm"]

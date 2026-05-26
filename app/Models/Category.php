@@ -27,9 +27,17 @@ class Category extends Model
     {
         if (!$idOrSlug) return null;
         
-        // If it's already a valid UUID, return it
+        // If it's already a valid UUID, verify it actually exists in the categories table
+        // (prevents FK violations from stale/local temporary UUIDs)
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $idOrSlug)) {
-            return $idOrSlug;
+            $exists = self::where('id', $idOrSlug)
+                ->where(function ($q) {
+                    $q->where('user_id', auth()->id())
+                      ->orWhere('is_system', true);
+                })
+                ->exists();
+
+            return $exists ? $idOrSlug : null;
         }
 
         $mapping = [

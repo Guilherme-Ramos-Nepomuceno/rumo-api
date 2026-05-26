@@ -20,12 +20,16 @@ O coração do sistema. As tarefas são sincronizadas em background pelo fronten
 ### Regras de Negócio
 - Uma tarefa só pode ser movida para `completed` através do endpoint `/complete`, que exige dados de satisfação e dificuldade.
 - Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
+- **Limpeza em Massa (`DELETE /api/v1/tasks`):** Remove de forma irreversível e em cascata todas as tarefas e sub-tarefas associadas à conta do usuário autenticado no banco de dados.
 
 ### Exemplos de Chamada
 ```bash
 # Completar uma tarefa
 POST /api/v1/tasks/{uuid}/complete
 Payload: { "actual_difficulty": "medium", "actual_satisfaction": 5 }
+
+# Limpar todas as tarefas do usuário autenticado
+DELETE /api/v1/tasks
 ```
 
 ---

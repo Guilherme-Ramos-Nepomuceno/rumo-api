@@ -15,7 +15,19 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8',
+            'password' => [
+                'required',
+                'string',
+                'min:12',
+                'regex:/[A-Z]/',  // uppercase
+                'regex:/[a-z]/',  // lowercase
+                'regex:/[0-9]/',  // digit
+                'regex:/[!@#$%^&*]/',  // special character
+            ],
+        ],
+        [
+            'password.min' => 'Password must be at least 12 characters',
+            'password.regex' => 'Password must contain uppercase, lowercase, number, and special character (!@#$%^&*)',
         ]);
 
         if ($validator->fails()) {
@@ -30,11 +42,23 @@ class AuthController extends Controller
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
+        $response = response()->json([
             'access_token' => $token,
             'token_type' => 'Bearer',
             'user' => $user
         ]);
+
+        return $response->cookie(
+            'auth_token',
+            $token,
+            60 * 24 * 365, // 1 year
+            '/',
+            null,
+            config('app.env') === 'production',
+            true, // httpOnly
+            false,
+            'lax'
+        );
     }
 
     public function login(Request $request)
@@ -46,11 +70,23 @@ class AuthController extends Controller
         }
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
+        $response = response()->json([
             'access_token' => $token,
             'token_type' => 'Bearer',
             'user' => $user
         ]);
+
+        return $response->cookie(
+            'auth_token',
+            $token,
+            60 * 24 * 365, // 1 year
+            '/',
+            null,
+            config('app.env') === 'production',
+            true, // httpOnly
+            false,
+            'lax'
+        );
     }
 
     public function me(Request $request)
@@ -62,6 +98,7 @@ class AuthController extends Controller
     {
         $request->user()->tokens()->delete();
 
-        return response()->json(['message' => 'Logged out']);
+        $response = response()->json(['message' => 'Logged out']);
+        return $response->cookie('auth_token', '', -1);
     }
 }

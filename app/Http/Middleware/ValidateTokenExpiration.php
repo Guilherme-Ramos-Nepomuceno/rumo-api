@@ -16,7 +16,7 @@ class ValidateTokenExpiration
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $tokenString = $request->bearerToken();
+        $tokenString = $request->bearerToken() ?? $request->cookie('auth_token');
 
         if ($tokenString) {
             $token = PersonalAccessToken::findToken($tokenString);

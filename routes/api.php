@@ -22,6 +22,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/tasks', [TaskController::class, 'index']);
         Route::get('/tasks/history', [TaskController::class, 'history']);
         Route::post('/tasks', [TaskController::class, 'store']);
+        Route::delete('/tasks', [TaskController::class, 'clear']);
         Route::get('/tasks/{task}', [TaskController::class, 'show']);
         Route::put('/tasks/{task}', [TaskController::class, 'update']);
         Route::delete('/tasks/{task}', [TaskController::class, 'destroy']);
@@ -34,7 +35,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/stats/performance', [StatsController::class, 'performance']);
 
         // Global Sync
-        Route::post('/sync', [\App\Http\Controllers\Api\V1\SyncController::class, 'sync']);
+        Route::post('/sync', [\App\Http\Controllers\Api\V1\SyncController::class, 'sync'])->middleware('throttle:30,1');
 
         // Subtasks
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);

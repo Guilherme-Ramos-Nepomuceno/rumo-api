@@ -22,6 +22,7 @@ class CategoryController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'id' => 'nullable|uuid',
             'label' => 'required|string|max:100',
             'icon' => 'nullable|string',
             'color' => 'nullable|string',
@@ -35,7 +36,11 @@ class CategoryController extends Controller
             return response()->json(['message' => 'Você já possui uma categoria com este nome.'], 422);
         }
 
-        $category = $request->user()->categories()->create($data);
+        $category = new Category($data);
+        if (isset($data['id'])) {
+            $category->id = $data['id'];
+        }
+        $request->user()->categories()->save($category);
 
         return new CategoryResource($category);
     }

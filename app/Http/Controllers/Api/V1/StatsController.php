@@ -23,6 +23,11 @@ class StatsController extends Controller
         $user = $request->user();
         if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
 
+        $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d|before_or_equal:end_date',
+            'end_date' => 'nullable|date_format:Y-m-d',
+        ]);
+
         $startDate = Carbon::parse($request->query('start_date', now()->subYear()))->startOfDay();
         $endDate = Carbon::parse($request->query('end_date', now()))->endOfDay();
         $categoryId = $this->mapCategoryId($request->query('category_id'));
@@ -60,6 +65,10 @@ class StatsController extends Controller
     {
         $user = $request->user();
         if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
+
+        $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+        ]);
 
         $month = $request->query('month', now()->format('Y-m'));
 
