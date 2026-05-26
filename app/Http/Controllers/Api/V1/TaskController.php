@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
+use App\Http\Resources\CategoryResource;
 use App\Models\Task;
 use App\Services\TaskProgressService;
 use App\Services\KanbanSortService;
@@ -42,7 +43,7 @@ class TaskController extends Controller
 
         return response()->json([
             'data' => TaskResource::collection($tasks),
-            'categories' => $categories,
+            'categories' => CategoryResource::collection($categories),
             'activity_count' => $activityCount
         ]);
     }
@@ -50,7 +51,7 @@ class TaskController extends Controller
     public function history(Request $request)
     {
         $query = $request->user()->tasks()
-            ->with(['category', 'subtasks'])
+            ->with(['category'])
             ->where('status', 'completed');
 
         if ($request->has('start_date')) {
@@ -61,7 +62,7 @@ class TaskController extends Controller
             $query->where('completed_at', '<=', $request->end_date);
         }
 
-        return TaskResource::collection($query->get());
+        return TaskResource::collection($query->latest('completed_at')->paginate(20));
     }
 
 
@@ -75,6 +76,8 @@ class TaskController extends Controller
             'category_id' => 'nullable|string',
             'start_date' => 'required|date',
             'end_date' => 'required|date',
+            'start_time' => 'nullable|string',
+            'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
             'expected_difficulty' => 'nullable|string',
             'expected_satisfaction' => 'nullable|integer',
@@ -99,7 +102,7 @@ class TaskController extends Controller
 
             $this->progressService->updateTaskProgress($task);
 
-            return new TaskResource($task->load('subtasks'));
+            return new TaskResource($task->load(['category', 'subtasks']));
         });
     }
 
@@ -187,7 +190,7 @@ class TaskController extends Controller
                 $this->recurrenceService->handleRecurrence($task);
             }
 
-            return new TaskResource($task->load('subtasks'));
+            return new TaskResource($task->load(['category', 'subtasks']));
         });
     }
 
@@ -216,7 +219,7 @@ class TaskController extends Controller
             // Trata recorrência
             $this->recurrenceService->handleRecurrence($task);
 
-            return new TaskResource($task);
+            return new TaskResource($task->load(['category', 'subtasks']));
         });
     }
 
@@ -239,5 +242,11 @@ class TaskController extends Controller
         Gate::authorize('delete', $task);
         $task->delete();
         return response()->json(null, 204);
+    }
+
+    public function clear(Request $request)
+    {
+        $request->user()->tasks()->delete();
+        return response()->json(['message' => 'All tasks cleared successfully'], 200);
     }
 }

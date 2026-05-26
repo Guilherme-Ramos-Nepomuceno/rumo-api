@@ -21,7 +21,6 @@ class SubtaskResource extends JsonResource
             'elapsed_time' => $this->elapsed_time,
             'completed' => $this->completed,
             'order' => $this->order,
-            'completed_at' => $this->completed_at?->toIso8601String(),
         ];
     }
 }

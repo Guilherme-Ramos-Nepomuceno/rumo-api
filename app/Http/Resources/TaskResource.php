@@ -39,8 +39,6 @@ class TaskResource extends JsonResource
             'completed_at' => $this->completed_at?->toIso8601String(),
             'category' => new CategoryResource($this->whenLoaded('category')),
             'subtasks' => SubtaskResource::collection($this->whenLoaded('subtasks')),
-            'created_at' => $this->created_at->toIso8601String(),
-            'updated_at' => $this->updated_at->toIso8601String(),
         ];
     }
 }
