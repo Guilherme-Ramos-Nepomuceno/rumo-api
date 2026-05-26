@@ -44,6 +44,6 @@ Permite organizar as tarefas por etiquetas coloridas.
 
 ---
 
-## Middlewares de Segurança
+## Security Middleware
 
 - `ValidateTokenExpiration`: Intercepta cada request para garantir que o token não tenha mais de 24 horas de inatividade. Caso positivo, retorna `401 Unauthorized`.
