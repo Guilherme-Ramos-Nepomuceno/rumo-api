@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\ObjectiveController;
 use App\Http\Controllers\Api\V1\SubtaskController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\StatsController;
@@ -14,7 +15,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
 
     // Protected Routes
-    Route::middleware(['auth:sanctum', 'token.expire'])->group(function () {
+    Route::middleware(['jwt.auth'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
@@ -33,6 +34,8 @@ Route::prefix('v1')->group(function () {
         // Stats
         Route::get('/stats/activity', [StatsController::class, 'activity']);
         Route::get('/stats/performance', [StatsController::class, 'performance']);
+        Route::get('/stats/estimation-patterns', [StatsController::class, 'estimationPatterns']);
+        Route::get('/stats/weekly-review', [StatsController::class, 'weeklyReview']);
 
         // Global Sync
         Route::post('/sync', [\App\Http\Controllers\Api\V1\SyncController::class, 'sync'])->middleware('throttle:30,1');
@@ -41,8 +44,14 @@ Route::prefix('v1')->group(function () {
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
 
         // Categories
+        // Objectives
+        Route::apiResource('objectives', ObjectiveController::class);
+        Route::post('/objectives/{objective}/tasks/{task}', [ObjectiveController::class, 'attachTask']);
+        Route::delete('/objectives/{objective}/tasks/{task}', [ObjectiveController::class, 'detachTask']);
+
         Route::get('/categories', [CategoryController::class, 'index']);
         Route::post('/categories', [CategoryController::class, 'store']);
+        Route::patch('/categories/{category}', [CategoryController::class, 'update']);
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
     });
 });

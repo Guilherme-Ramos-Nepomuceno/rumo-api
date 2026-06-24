@@ -16,7 +16,6 @@ class Task extends Model
         'title',
         'description',
         'status',
-        'importance',
         'expected_difficulty',
         'actual_difficulty',
         'expected_satisfaction',
@@ -29,6 +28,7 @@ class Task extends Model
         'end_time',
         'estimated_time',
         'elapsed_time',
+        'active_started_at',
         'is_periodic',
         'periodic_value',
         'periodic_unit',
@@ -40,6 +40,7 @@ class Task extends Model
         'start_date' => 'datetime',
         'end_date' => 'datetime',
         'completed_at' => 'datetime',
+        'active_started_at' => 'datetime',
         'is_periodic' => 'boolean',
         'progress' => 'integer',
         'order' => 'integer',
@@ -62,9 +63,4 @@ class Task extends Model
         return $this->hasMany(Subtask::class)->orderBy('order');
     }
 
-    public function tags()
-    {
-        // Usando uma relação manual ou tabela pivot simples conforme PRD
-        return $this->hasMany(TaskTag::class);
-    }
 }

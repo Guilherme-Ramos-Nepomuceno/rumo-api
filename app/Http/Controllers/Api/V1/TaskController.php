@@ -50,16 +50,22 @@ class TaskController extends Controller
 
     public function history(Request $request)
     {
+        $validated = $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date'   => 'nullable|date_format:Y-m-d',
+            'page'       => 'nullable|integer|min:1',
+        ]);
+
         $query = $request->user()->tasks()
             ->with(['category'])
             ->where('status', 'completed');
 
-        if ($request->has('start_date')) {
-            $query->where('completed_at', '>=', $request->start_date);
+        if (!empty($validated['start_date'])) {
+            $query->where('completed_at', '>=', $validated['start_date']);
         }
 
-        if ($request->has('end_date')) {
-            $query->where('completed_at', '<=', $request->end_date);
+        if (!empty($validated['end_date'])) {
+            $query->where('completed_at', '<=', $validated['end_date']);
         }
 
         return TaskResource::collection($query->latest('completed_at')->paginate(20));
@@ -72,7 +78,6 @@ class TaskController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'status' => 'nullable|in:pending,in-progress,paused,completed',
-            'importance' => 'required|string',
             'category_id' => 'nullable|string',
             'start_date' => 'required|date',
             'end_date' => 'required|date',
@@ -89,7 +94,9 @@ class TaskController extends Controller
             'subtasks.*.estimated_time' => 'required|integer',
         ]);
 
-        $data['category_id'] = \App\Models\Category::resolveId($data['category_id'] ?? null);
+        $data['category_id']   = \App\Models\Category::resolveId($data['category_id'] ?? null);
+        $data['estimated_time'] = $data['estimated_time'] ?? 0;
+        $data['elapsed_time']   = 0;
 
         return DB::transaction(function () use ($data, $request) {
             $task = $request->user()->tasks()->create(collect($data)->except('subtasks')->toArray());
@@ -120,7 +127,6 @@ class TaskController extends Controller
             'title' => 'string|max:255',
             'description' => 'nullable|string',
             'status' => 'in:pending,in-progress,paused,completed',
-            'importance' => 'string',
             'category_id' => 'nullable|string', // Flexível
             'progress' => 'integer|min:0|max:100',
             'actual_difficulty' => 'nullable|string',
@@ -131,6 +137,7 @@ class TaskController extends Controller
             'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
             'elapsed_time' => 'nullable|integer',
+            'active_started_at' => 'nullable',
             'is_periodic' => 'nullable|boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
@@ -148,7 +155,21 @@ class TaskController extends Controller
 
         return DB::transaction(function () use ($task, $data) {
             $taskData = collect($data)->except('subtasks')->toArray();
-            
+
+            // active_started_at pode chegar como ms (número) — converter para datetime
+            if (array_key_exists('active_started_at', $taskData) && is_numeric($taskData['active_started_at'])) {
+                $ms = (int) $taskData['active_started_at'];
+                $taskData['active_started_at'] = \Carbon\Carbon::createFromTimestampMs($ms);
+            }
+
+            // elapsed_time e estimated_time são NOT NULL no banco — nunca deixar null passar
+            if (array_key_exists('elapsed_time', $taskData) && $taskData['elapsed_time'] === null) {
+                $taskData['elapsed_time'] = $task->elapsed_time ?? 0;
+            }
+            if (array_key_exists('estimated_time', $taskData) && $taskData['estimated_time'] === null) {
+                $taskData['estimated_time'] = $task->estimated_time ?? 0;
+            }
+
             // Se o status mudar para completed e não tiver data de conclusão, define agora
             if (isset($taskData['status']) && $taskData['status'] === 'completed' && !$task->completed_at) {
                 $taskData['completed_at'] = now();

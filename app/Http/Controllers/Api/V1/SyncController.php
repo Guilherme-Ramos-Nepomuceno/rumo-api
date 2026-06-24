@@ -144,7 +144,12 @@ namespace App\Http\Controllers\Api\V1;
                             if ($existing) {
                                 return ['action' => $action, 'status' => 'success', 'id' => $existing->id, 'message' => 'Category already exists'];
                             }
-                            $category = new \App\Models\Category($payload);
+                            $category = new \App\Models\Category([
+                                'label' => $payload['label'] ?? '',
+                                'color' => $payload['color'] ?? '#6366f1',
+                                'icon'  => $payload['icon'] ?? null,
+                                'is_system' => false,
+                            ]);
                             if (isset($payload['id'])) {
                                 $category->id = $payload['id'];
                             }
@@ -152,8 +157,20 @@ namespace App\Http\Controllers\Api\V1;
                             return ['action' => $action, 'status' => 'success', 'id' => $category->id];
 
                         case 'user_update':
-                            $user->update($payload);
+                            $user->update(['name' => $payload['name'] ?? $user->name]);
                             return ['action' => $action, 'status' => 'success'];
+
+                        case 'attach_task_to_objective':
+                            if (isset($payload['objective_id'], $payload['task_id'])) {
+                                $objective = $user->objectives()->find($payload['objective_id']);
+                                $task = $user->tasks()->find($payload['task_id']);
+                                if ($objective && $task) {
+                                    $objective->tasks()->syncWithoutDetaching([$task->id]);
+                                    $objective->recalculateProgress();
+                                    return ['action' => $action, 'status' => 'success'];
+                                }
+                            }
+                            return ['action' => $action, 'status' => 'ignored', 'message' => 'Objective or task not found'];
 
                         default:
                             return ['action' => $action, 'status' => 'ignored', 'message' => 'Unknown action'];
@@ -167,7 +184,7 @@ namespace App\Http\Controllers\Api\V1;
                 $results[] = [
                     'action'     => $action ?? 'unknown',
                     'status'     => 'error',
-                    'message'    => $e->getMessage(),
+                    'message'    => config('app.debug') ? $e->getMessage() : 'Action failed',
                     'payload_id' => $payload['id'] ?? null,
                 ];
             }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\JwtService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -19,10 +20,10 @@ class AuthController extends Controller
                 'required',
                 'string',
                 'min:12',
-                'regex:/[A-Z]/',  // uppercase
-                'regex:/[a-z]/',  // lowercase
-                'regex:/[0-9]/',  // digit
-                'regex:/[!@#$%^&*]/',  // special character
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'regex:/[!@#$%^&*]/',
             ],
         ],
         [
@@ -40,25 +41,9 @@ class AuthController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $token = app(JwtService::class)->encode($user->id);
 
-        $response = response()->json([
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $user
-        ]);
-
-        return $response->cookie(
-            'auth_token',
-            $token,
-            60 * 24 * 365, // 1 year
-            '/',
-            null,
-            config('app.env') === 'production',
-            true, // httpOnly
-            false,
-            'lax'
-        );
+        return $this->tokenResponse($token, $user);
     }
 
     public function login(Request $request)
@@ -68,37 +53,33 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json(['message' => 'Invalid login details'], 401);
         }
-        $token = $user->createToken('auth_token')->plainTextToken;
 
-        $response = response()->json([
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $user
-        ]);
+        $token = app(JwtService::class)->encode($user->id);
 
-        return $response->cookie(
-            'auth_token',
-            $token,
-            60 * 24 * 365, // 1 year
-            '/',
-            null,
-            config('app.env') === 'production',
-            true, // httpOnly
-            false,
-            'lax'
-        );
+        return $this->tokenResponse($token, $user);
     }
 
     public function me(Request $request)
     {
-        return response()->json($request->user());
+        $user = $request->user();
+        return response()->json(['name' => $user->name, 'email' => $user->email]);
+    }
+
+    private function tokenResponse(string $token, User $user)
+    {
+        return response()
+            ->json([
+                'token' => $token,
+                'user'  => ['name' => $user->name, 'email' => $user->email],
+            ])
+            ->cookie('token', $token, 60 * 24 * 7, '/', null,
+                     config('app.env') === 'production', true, false, 'lax');
     }
 
     public function logout(Request $request)
     {
-        $request->user()->tokens()->delete();
-
-        $response = response()->json(['message' => 'Logged out']);
-        return $response->cookie('auth_token', '', -1);
+        return response()
+            ->json(['message' => 'Logged out'])
+            ->withoutCookie('token');
     }
 }

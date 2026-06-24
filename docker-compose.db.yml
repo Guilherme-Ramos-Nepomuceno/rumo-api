@@ -1,0 +1,39 @@
+# Banco de dados — sobe uma vez no servidor, nunca é tocado pelo CI/CD.
+# Uso: docker compose -f docker-compose.db.yml up -d
+#
+# Para parar (sem apagar os dados):
+#   docker compose -f docker-compose.db.yml stop
+#
+# Para apagar tudo (CUIDADO — apaga os dados):
+#   docker compose -f docker-compose.db.yml down -v
+
+services:
+  pgsql:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - '${FORWARD_DB_PORT:-5432}:5432'
+    environment:
+      PGPASSWORD: '${DB_PASSWORD}'
+      POSTGRES_DB: '${DB_DATABASE}'
+      POSTGRES_USER: '${DB_USERNAME}'
+      POSTGRES_PASSWORD: '${DB_PASSWORD}'
+    volumes:
+      - pgsql-data:/var/lib/postgresql/data
+    networks:
+      - rumo-backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -d ${DB_DATABASE} -U ${DB_USERNAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  rumo-backend:
+    name: rumo-backend
+    driver: bridge
+
+volumes:
+  pgsql-data:
+    driver: local

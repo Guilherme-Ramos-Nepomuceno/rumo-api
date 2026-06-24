@@ -45,13 +45,31 @@ class CategoryController extends Controller
         return new CategoryResource($category);
     }
 
+    public function update(Request $request, Category $category)
+    {
+        Gate::authorize('update', $category);
+
+        $validated = $request->validate([
+            'label' => 'required|string|max:100',
+            'color' => 'nullable|string|max:50',
+            'icon'  => 'nullable|string|max:50',
+        ]);
+
+        $category->update($validated);
+
+        return new CategoryResource($category);
+    }
+
     public function destroy(Category $category)
     {
         Gate::authorize('delete', $category);
-        
+
         if ($category->is_system) {
             return response()->json(['message' => 'System categories cannot be deleted'], 403);
         }
+
+        // Delete all tasks linked to this category before removing it
+        $category->tasks()->delete();
 
         $category->delete();
         return response()->json(null, 204);
