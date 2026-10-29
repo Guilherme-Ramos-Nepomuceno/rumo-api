@@ -5,13 +5,13 @@ namespace Tests\Unit\Services;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Services\TaskProgressService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
 use Tests\TestCase;
 
 class TaskProgressServiceTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private TaskProgressService $service;
 
@@ -19,7 +19,7 @@ class TaskProgressServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->service = new TaskProgressService();
+        $this->service = new TaskProgressService;
     }
 
     protected function tearDown(): void

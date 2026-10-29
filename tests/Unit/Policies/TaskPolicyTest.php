@@ -5,13 +5,13 @@ namespace Tests\Unit\Policies;
 use App\Models\Task;
 use App\Models\User;
 use App\Policies\TaskPolicy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
 use Tests\TestCase;
 
 class TaskPolicyTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private TaskPolicy $policy;
 
@@ -25,7 +25,7 @@ class TaskPolicyTest extends TestCase
     {
         parent::setUp();
 
-        $this->policy = new TaskPolicy();
+        $this->policy = new TaskPolicy;
         $this->dono = User::factory()->create();
         $this->outro = User::factory()->create();
         $this->task = Task::factory()->for($this->dono)->create();

@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Task;
 use App\Models\User;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -12,7 +12,7 @@ use Tests\TestCase;
  */
 class TaskRecurrenceFlowTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     public function test_concluir_tarefa_periodica_gera_uma_proxima_ocorrencia(): void
     {

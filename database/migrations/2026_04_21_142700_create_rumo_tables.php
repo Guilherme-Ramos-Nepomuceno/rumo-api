@@ -40,8 +40,9 @@ return new class extends Migration
             $table->integer('actual_satisfaction')->nullable();
             $table->integer('progress')->default(0);
             $table->integer('order')->default(0);
-            $table->dateTime('start_date');
-            $table->dateTime('end_date');
+            // nullable: mesmo schema final de 2024_01_01_000001_make_task_dates_nullable
+            $table->dateTime('start_date')->nullable();
+            $table->dateTime('end_date')->nullable();
             $table->time('start_time')->nullable();
             $table->time('end_time')->nullable();
             $table->integer('estimated_time')->default(0); // em segundos

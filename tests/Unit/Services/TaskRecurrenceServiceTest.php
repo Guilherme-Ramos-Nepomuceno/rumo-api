@@ -6,12 +6,12 @@ use App\Models\Category;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Services\TaskRecurrenceService;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class TaskRecurrenceServiceTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private TaskRecurrenceService $service;
 
@@ -19,7 +19,7 @@ class TaskRecurrenceServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->service = new TaskRecurrenceService();
+        $this->service = new TaskRecurrenceService;
     }
 
     private function periodicTask(int $value, string $unit, array $attributes = []): Task

@@ -5,13 +5,13 @@ namespace Tests\Unit\Policies;
 use App\Models\Category;
 use App\Models\User;
 use App\Policies\CategoryPolicy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
 use Tests\TestCase;
 
 class CategoryPolicyTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private CategoryPolicy $policy;
 
@@ -23,7 +23,7 @@ class CategoryPolicyTest extends TestCase
     {
         parent::setUp();
 
-        $this->policy = new CategoryPolicy();
+        $this->policy = new CategoryPolicy;
         $this->dono = User::factory()->create();
         $this->outro = User::factory()->create();
     }

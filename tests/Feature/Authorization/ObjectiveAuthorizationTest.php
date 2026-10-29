@@ -5,12 +5,12 @@ namespace Tests\Feature\Authorization;
 use App\Models\Objective;
 use App\Models\Task;
 use App\Models\User;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ObjectiveAuthorizationTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private User $eu;
 

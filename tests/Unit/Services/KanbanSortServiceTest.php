@@ -6,13 +6,13 @@ use App\Models\Task;
 use App\Models\User;
 use App\Services\KanbanSortService;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
 use Tests\TestCase;
 
 class KanbanSortServiceTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private KanbanSortService $service;
 
@@ -20,7 +20,7 @@ class KanbanSortServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->service = new KanbanSortService();
+        $this->service = new KanbanSortService;
     }
 
     /**

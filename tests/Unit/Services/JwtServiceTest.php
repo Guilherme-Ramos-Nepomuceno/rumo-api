@@ -16,7 +16,7 @@ class JwtServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->service = new JwtService();
+        $this->service = new JwtService;
     }
 
     public function test_encode_gera_jwt_com_tres_partes(): void

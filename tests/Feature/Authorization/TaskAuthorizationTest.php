@@ -6,7 +6,8 @@ use App\Models\Category;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\User;
-use Tests\Concerns\RefreshDatabaseInDependencyOrder;
+use App\Services\JwtService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -15,7 +16,7 @@ use Tests\TestCase;
  */
 class TaskAuthorizationTest extends TestCase
 {
-    use RefreshDatabaseInDependencyOrder;
+    use RefreshDatabase;
 
     private User $eu;
 
@@ -52,14 +53,14 @@ class TaskAuthorizationTest extends TestCase
 
     public function test_token_de_usuario_inexistente_retorna_401(): void
     {
-        $token = app(\App\Services\JwtService::class)->encode('00000000-0000-4000-8000-000000000000');
+        $token = app(JwtService::class)->encode('00000000-0000-4000-8000-000000000000');
 
         $this->withToken($token)->getJson('/api/v1/tasks')->assertUnauthorized();
     }
 
     public function test_token_via_cookie_tambem_autentica(): void
     {
-        $token = app(\App\Services\JwtService::class)->encode($this->eu->id);
+        $token = app(JwtService::class)->encode($this->eu->id);
 
         $this->withCredentials()
             ->withUnencryptedCookie('token', $token)

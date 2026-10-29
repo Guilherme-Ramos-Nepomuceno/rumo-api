@@ -100,9 +100,9 @@ Organização:
 - `tests/Unit/Services/`: testes dos serviços (`TaskProgressService`, `KanbanSortService`, `TaskRecurrenceService`, `JwtService`).
 - `tests/Unit/Policies/`: testes das policies (`TaskPolicy`, `CategoryPolicy`).
 - `tests/Feature/Authorization/`: testes HTTP (rotas `/api/v1` com JWT real) garantindo que um usuário não vê, lista, edita nem exclui dados de outro.
-- `tests/Concerns/RefreshDatabaseInDependencyOrder.php`: recria o schema a cada teste. As migrations rodam em duas etapas porque `2024_01_01_000001_make_task_dates_nullable` altera a tabela `tasks` antes de ela ser criada; ver `tests/Feature/MigrationsTest.php`.
+- `tests/Feature/MigrationsTest.php`: garante que as migrations rodam do zero e fazem rollback completo.
 
-Testes marcados como **incompletos** (`markTestIncomplete`) documentam bugs conhecidos que ainda não foram corrigidos; a mensagem de cada um descreve o problema.
+Os testes que usam banco usam o trait `RefreshDatabase` do Laravel, que recria o schema (sqlite em memória) a cada teste.
 
 ---
 
