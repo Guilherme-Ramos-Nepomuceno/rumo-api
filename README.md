@@ -1,12 +1,12 @@
 # Rumo Backend API
 
-[![Laravel Version](https://img.shields.io/badge/Laravel-11.x-red.svg)](https://laravel.com)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-development-orange.svg)]()
+[![Versão do Laravel](https://img.shields.io/badge/Laravel-13.x-red.svg)](https://laravel.com)
+[![Licença](https://img.shields.io/badge/licença-MIT-blue.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-desenvolvimento-orange.svg)]()
 
 Backend robusto para a plataforma **Rumo**, focado em sincronização offline-first, gestão de tarefas via Kanban e análises preditivas de produtividade.
 
-## Quick Start
+## Início Rápido
 
 Para rodar o projeto em menos de 2 minutos utilizando Docker (Laravel Sail):
 
@@ -27,7 +27,7 @@ cp .env.example .env
 
 ---
 
-## Architecture Graph
+## Diagrama de Arquitetura
 
 O projeto segue os princípios de **Clean Architecture** adaptados para o ecossistema Laravel, garantindo que a lógica de negócio esteja isolada da camada de transporte (HTTP).
 
@@ -59,19 +59,19 @@ graph TD
 
 ---
 
-## Environment Variables
+## Variáveis de Ambiente
 
-| Key | Description | Required | Default |
-|-----|-------------|----------|---------|
-| `DB_CONNECTION` | Driver do banco de dados | Y | `pgsql` |
-| `DB_HOST` | Host do banco | Y | `127.0.0.1` |
-| `DB_DATABASE` | Nome do banco | Y | `rumo_db` |
+| Chave | Descrição | Obrigatória | Padrão |
+|-------|-----------|-------------|--------|
+| `DB_CONNECTION` | Driver do banco de dados | S | `pgsql` |
+| `DB_HOST` | Host do banco | S | `127.0.0.1` |
+| `DB_DATABASE` | Nome do banco | S | `rumo_db` |
 | `SANCTUM_STATEFUL_DOMAINS` | Domínios para SPA Auth | N | - |
-| `TOKEN_EXPIRATION_HOURS` | Limite de inatividade | Y | `24` |
+| `TOKEN_EXPIRATION_HOURS` | Limite de inatividade | S | `24` |
 
 ---
 
-## Features
+## Funcionalidades
 
 - [Módulo de Autenticação](app/Http/Controllers/Api/V1/README.md#autenticação)
 - [Gestão de Tarefas (Tasks)](app/Http/Controllers/Api/V1/README.md#tarefas)
@@ -80,91 +80,117 @@ graph TD
 
 ---
 
-## Security Implementation
+## Testes
 
-Comprehensive security hardening implemented based on pentest findings. All critical and high-priority vulnerabilities have been addressed.
+A suíte usa PHPUnit e roda em **SQLite em memória** (configurado no `phpunit.xml`), então não precisa de PostgreSQL nem de `.env` específico para testes.
 
-### Critical Fixes
+Pré-requisitos:
+- PHP **8.4 ou superior** (as dependências travadas no `composer.lock`, como o Symfony 8, exigem PHP >= 8.4), com as extensões `pdo_sqlite`, `sqlite3`, `mbstring` e `openssl`.
+- Dependências instaladas: `composer install`.
 
-**CategoryPolicy - Authorization Control**
-- Created `CategoryPolicy` with view, update, delete authorization checks
-- Validates that user_id matches the category owner
-- Prevents deletion of system categories
-- Registered policy in `AuthServiceProvider`
-- Impact: Prevents unauthorized category manipulation across user accounts
+Para rodar a suíte completa:
 
-**Date Parameter Validation - StatsController**
-- Added validation to `activity()` method: `start_date` and `end_date` validated with `date_format:Y-m-d`
-- Added validation to `performance()` method: `month` validated with `date_format:Y-m`
-- Impact: Prevents malformed date inputs and potential edge-case vulnerabilities
+```bash
+php artisan test
+# ou
+vendor/bin/phpunit
+```
 
-### High Priority Fixes
+Organização:
+- `tests/Unit/Services/`: testes dos serviços (`TaskProgressService`, `KanbanSortService`, `TaskRecurrenceService`, `JwtService`).
+- `tests/Unit/Policies/`: testes das policies (`TaskPolicy`, `CategoryPolicy`).
+- `tests/Feature/Authorization/`: testes HTTP (rotas `/api/v1` com JWT real) garantindo que um usuário não vê, lista, edita nem exclui dados de outro.
+- `tests/Concerns/RefreshDatabaseInDependencyOrder.php`: recria o schema a cada teste. As migrations rodam em duas etapas porque `2024_01_01_000001_make_task_dates_nullable` altera a tabela `tasks` antes de ela ser criada; ver `tests/Feature/MigrationsTest.php`.
 
-**Rate Limiting - /sync Endpoint**
-- Added `throttle:30,1` middleware to `/sync` endpoint
-- Impact: Limits sync operations to 30 requests per minute per user
+Testes marcados como **incompletos** (`markTestIncomplete`) documentam bugs conhecidos que ainda não foram corrigidos; a mensagem de cada um descreve o problema.
 
-**httpOnly Cookies - Auth Tokens**
-- Backend returns token in httpOnly cookie (secure, httpOnly, SameSite=lax flags)
-- Still returns token in response body for backward compatibility
-- Middleware checks both Authorization header and cookie for token
-- Frontend sends `credentials: 'include'` with all API requests
-- Impact: Token is protected from XSS access while maintaining backward compatibility
+---
 
-**CSS Injection Prevention - Chart Component**
-- Added `isValidCSSColor` validator function to prevent CSS/HTML injection
-- Validates colors before including in dangerouslySetInnerHTML
-- Pattern: `/^(#[0-9a-f]{3}([0-9a-f]{3})?|rgb(a)?\([^)]*\)|hsl(a)?\([^)]*\)|[a-z]+)$/i`
-- Impact: Prevents malicious CSS or HTML injection through chart colors
+## Implementação de Segurança
 
-### Medium Priority Fixes
+Endurecimento de segurança abrangente, implementado a partir dos achados de um pentest. Todas as vulnerabilidades críticas e de alta prioridade foram tratadas.
 
-**Debug Mode Configuration**
-- `.env.example` includes security note about APP_DEBUG and APP_ENV
-- For production: `APP_DEBUG=false`, `APP_ENV=production`, `LOG_LEVEL=warning` or higher
+### Correções Críticas
 
-**Password Complexity Validation**
-- Passwords require 12 characters minimum (increased from 8)
-- Must include: uppercase, lowercase, digit, and special character (!@#$%^&*)
-- Impact: Enforces strong passwords resistant to brute-force attacks
+**CategoryPolicy - Controle de Autorização**
+- Criada a `CategoryPolicy` com verificações de autorização para view, update e delete
+- Valida se o user_id corresponde ao dono da categoria
+- Impede a exclusão de categorias do sistema
+- Policy registrada no `AuthServiceProvider`
+- Impacto: impede a manipulação não autorizada de categorias entre contas de usuários
 
-### Already Secure (Verified)
+**Validação de Parâmetros de Data - StatsController**
+- Adicionada validação ao método `activity()`: `start_date` e `end_date` validados com `date_format:Y-m-d`
+- Adicionada validação ao método `performance()`: `month` validado com `date_format:Y-m`
+- Impacto: impede entradas de data malformadas e possíveis vulnerabilidades em casos de borda
 
-✓ **TaskPolicy** - Proper authorization checks in place
-✓ **Mass Assignment Protection** - Fillable arrays properly defined
+### Correções de Alta Prioridade
+
+**Rate Limiting - Endpoint /sync**
+- Adicionado o middleware `throttle:30,1` ao endpoint `/sync`
+- Impacto: limita as operações de sincronização a 30 requisições por minuto por usuário
+
+**Cookies httpOnly - Tokens de Autenticação**
+- O backend retorna o token em um cookie httpOnly (flags secure, httpOnly, SameSite=lax)
+- O token continua sendo retornado no corpo da resposta, por compatibilidade
+- O middleware verifica tanto o header Authorization quanto o cookie
+- O frontend envia `credentials: 'include'` em todas as requisições à API
+- Impacto: o token fica protegido contra acesso via XSS, mantendo a compatibilidade
+
+**Prevenção de Injeção de CSS - Componente de Gráfico**
+- Adicionada a função validadora `isValidCSSColor` para impedir injeção de CSS/HTML
+- Valida as cores antes de incluí-las em dangerouslySetInnerHTML
+- Padrão: `/^(#[0-9a-f]{3}([0-9a-f]{3})?|rgb(a)?\([^)]*\)|hsl(a)?\([^)]*\)|[a-z]+)$/i`
+- Impacto: impede injeção maliciosa de CSS ou HTML através das cores do gráfico
+
+### Correções de Média Prioridade
+
+**Configuração do Modo Debug**
+- O `.env.example` inclui uma nota de segurança sobre APP_DEBUG e APP_ENV
+- Para produção: `APP_DEBUG=false`, `APP_ENV=production`, `LOG_LEVEL=warning` ou superior
+
+**Validação de Complexidade de Senha**
+- Senhas exigem no mínimo 12 caracteres (antes eram 8)
+- Devem incluir: letra maiúscula, letra minúscula, dígito e caractere especial (!@#$%^&*)
+- Impacto: exige senhas fortes, resistentes a ataques de força bruta
+
+### Já Seguro (Verificado)
+
+✓ **TaskPolicy** - Verificações de autorização adequadas
+✓ **Proteção contra Mass Assignment** - Arrays fillable definidos corretamente
 ✓ **SQL Injection** - Prepared statements via Eloquent ORM
-✓ **Token Expiration** - ValidateTokenExpiration middleware enforces 24-hour limit
-✓ **User Isolation** - All queries filtered by authenticated user's user_id
-✓ **CSRF** - Built-in Laravel CSRF protection for form submissions
+✓ **Expiração de Token** - Middleware ValidateTokenExpiration aplica o limite de 24 horas
+✓ **Isolamento de Usuários** - Todas as consultas filtradas pelo user_id do usuário autenticado
+✓ **CSRF** - Proteção CSRF nativa do Laravel para envio de formulários
 
-### Deployment Notes
+### Notas de Deploy
 
-For production deployment:
+Para o deploy em produção:
 
-1. **Environment Variables:**
+1. **Variáveis de Ambiente:**
    - `APP_DEBUG=false`
    - `APP_ENV=production`
    - `LOG_LEVEL=warning`
 
-2. **CORS Configuration:**
-   - If backend and frontend are on different domains, ensure:
-   - `allowed_origins` includes frontend domain
-   - `supports_credentials` is enabled
-   - `allowed_methods` includes DELETE, PUT, PATCH
+2. **Configuração de CORS:**
+   - Se backend e frontend estiverem em domínios diferentes, garanta que:
+   - `allowed_origins` inclua o domínio do frontend
+   - `supports_credentials` esteja habilitado
+   - `allowed_methods` inclua DELETE, PUT, PATCH
 
-3. **Database Credentials:**
-   - Store in secure environment variables, NOT in .env
-   - Use separate read-only replicas for reports if possible
+3. **Credenciais do Banco:**
+   - Armazene em variáveis de ambiente seguras, NÃO no .env
+   - Use réplicas somente leitura separadas para relatórios, se possível
 
-4. **Token Security:**
-   - Monitor `/sync` rate limiting in logs
-   - Consider implementing IP-based rate limiting for additional protection
-   - Monitor token creation for unusual patterns
+4. **Segurança dos Tokens:**
+   - Monitore o rate limiting do `/sync` nos logs
+   - Considere implementar rate limiting por IP para proteção adicional
+   - Monitore a criação de tokens em busca de padrões incomuns
 
-### Future Enhancements
+### Melhorias Futuras
 
-- **Content Security Policy (CSP):** Add CSP headers to prevent XSS
-- **CORS Hardening:** Implement stricter CORS policy
-- **API Versioning:** Consider API versioning for future breaking changes
-- **Audit Logging:** Log sensitive operations (category deletion, auth events)
-- **Two-Factor Authentication:** Implement 2FA for additional security
+- **Content Security Policy (CSP):** Adicionar headers CSP para prevenir XSS
+- **Endurecimento de CORS:** Implementar uma política de CORS mais restrita
+- **Versionamento de API:** Considerar o versionamento da API para futuras mudanças incompatíveis
+- **Log de Auditoria:** Registrar operações sensíveis (exclusão de categorias, eventos de autenticação)
+- **Autenticação de Dois Fatores:** Implementar 2FA para segurança adicional
