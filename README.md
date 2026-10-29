@@ -85,7 +85,7 @@ graph TD
 A suíte usa PHPUnit e roda em **SQLite em memória** (configurado no `phpunit.xml`), então não precisa de PostgreSQL nem de `.env` específico para testes.
 
 Pré-requisitos:
-- PHP **8.4 ou superior** (as dependências travadas no `composer.lock`, como o Symfony 8, exigem PHP >= 8.4), com as extensões `pdo_sqlite`, `sqlite3`, `mbstring` e `openssl`.
+- PHP **8.4.1 ou superior** (exigido pelo `composer.json`; o Symfony 8.1 travado no `composer.lock` pede PHP >= 8.4.1), com as extensões `pdo_sqlite`, `sqlite3`, `mbstring` e `openssl`.
 - Dependências instaladas: `composer install`.
 
 Para rodar a suíte completa:
