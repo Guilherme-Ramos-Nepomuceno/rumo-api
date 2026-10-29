@@ -38,8 +38,12 @@ class TaskRecurrenceService
         $newTask = $task->replicate([
             'completed_at', 
             'progress', 
-            'elapsed_time', 
-            'current_subtask_index'
+            'elapsed_time',
+            'current_subtask_index',
+            // Avaliação e cronômetro pertencem à ocorrência concluída, não à próxima
+            'actual_difficulty',
+            'actual_satisfaction',
+            'active_started_at',
         ]);
 
         $newTask->status = 'pending';

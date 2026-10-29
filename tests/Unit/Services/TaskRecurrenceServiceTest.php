@@ -176,30 +176,21 @@ class TaskRecurrenceServiceTest extends TestCase
         $this->assertEquals($antes, $task->fresh()->getAttributes());
     }
 
-    public function test_clone_nao_deveria_herdar_avaliacao_nem_cronometro_da_ocorrencia_concluida(): void
+    public function test_clone_nao_herda_avaliacao_nem_cronometro_da_ocorrencia_concluida(): void
     {
         $task = $this->periodicTask(1, 'days', [
             'actual_difficulty' => 'very-hard',
             'actual_satisfaction' => 1,
             'active_started_at' => '2026-01-15 10:00:00',
+            'expected_difficulty' => 'hard',
+            'expected_satisfaction' => 5,
         ]);
 
         $next = $this->service->handleRecurrence($task)->fresh();
 
-        $herdados = array_filter([
-            'actual_difficulty' => $next->actual_difficulty,
-            'actual_satisfaction' => $next->actual_satisfaction,
-            'active_started_at' => $next->active_started_at,
-        ], fn ($value) => $value !== null);
-
-        if ($herdados !== []) {
-            $this->markTestIncomplete(
-                'BUG: a nova ocorrência (pendente) herda campos da ocorrência concluída: '
-                .implode(', ', array_keys($herdados)).'. '
-                .'TaskRecurrenceService::handleRecurrence() não exclui actual_difficulty, '
-                .'actual_satisfaction e active_started_at no replicate().'
-            );
-        }
+        // Expectativas são do planejamento da tarefa e continuam sendo copiadas.
+        $this->assertSame('hard', $next->expected_difficulty);
+        $this->assertSame(5, (int) $next->expected_satisfaction);
 
         $this->assertNull($next->actual_difficulty);
         $this->assertNull($next->actual_satisfaction);
