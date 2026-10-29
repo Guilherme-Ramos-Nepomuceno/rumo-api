@@ -230,6 +230,12 @@ class TaskController extends Controller
             'actual_satisfaction' => 'required|integer',
         ]);
 
+        // Idempotente: concluir de novo uma tarefa já concluída não altera nada
+        // (nem completed_at) e não gera outra ocorrência periódica.
+        if ($task->status === 'completed') {
+            return new TaskResource($task->load(['category', 'subtasks']));
+        }
+
         return DB::transaction(function () use ($task, $data) {
             $task->update(array_merge($data, [
                 'status' => 'completed',

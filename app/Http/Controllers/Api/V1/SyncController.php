@@ -119,6 +119,11 @@ namespace App\Http\Controllers\Api\V1;
                         case 'complete_task':
                             if (isset($payload['id'])) {
                                 $task = $user->tasks()->find($payload['id']);
+                                // Idempotente (ex.: retry da fila offline): tarefa já concluída
+                                // não é alterada e não gera outra ocorrência periódica.
+                                if ($task && $task->status === 'completed') {
+                                    return ['action' => $action, 'status' => 'success', 'id' => $task->id, 'message' => 'Task already completed'];
+                                }
                                 if ($task) {
                                     $task->update([
                                         'status' => 'completed',

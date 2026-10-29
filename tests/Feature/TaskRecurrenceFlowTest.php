@@ -68,4 +68,50 @@ class TaskRecurrenceFlowTest extends TestCase
         $this->assertSame(2, $user->tasks()->count());
         $this->assertSame(1, $user->tasks()->where('status', 'pending')->count());
     }
+
+    public function test_complete_repetido_e_idempotente(): void
+    {
+        $user = User::factory()->create();
+        $task = Task::factory()->for($user)->periodic(1, 'days')->create();
+        $avaliacao = ['actual_difficulty' => 'easy', 'actual_satisfaction' => 4];
+
+        $this->travelTo('2026-03-10 08:00:00');
+        $this->actingAsJwt($user)->postJson("/api/v1/tasks/{$task->id}/complete", $avaliacao)->assertOk();
+        $concluidaEm = $task->fresh()->completed_at;
+
+        // Nova chamada mais tarde (ex.: duplo clique ou retry).
+        $this->travelTo('2026-03-10 09:30:00');
+        $this->actingAsJwt($user)
+            ->postJson("/api/v1/tasks/{$task->id}/complete", ['actual_difficulty' => 'hard', 'actual_satisfaction' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+
+        $task->refresh();
+        $this->assertSame(2, $user->tasks()->count());
+        $this->assertTrue($task->completed_at->equalTo($concluidaEm));
+        $this->assertSame('2026-03-10 08:00:00', $task->completed_at->format('Y-m-d H:i:s'));
+        $this->assertSame('easy', $task->actual_difficulty);
+    }
+
+    public function test_sync_complete_task_com_retry_e_idempotente(): void
+    {
+        $user = User::factory()->create();
+        $task = Task::factory()->for($user)->periodic(1, 'days')->create();
+        $acao = ['action' => 'complete_task', 'payload' => [
+            'id' => $task->id, 'actual_difficulty' => 'easy', 'actual_satisfaction' => 4,
+        ]];
+
+        $this->travelTo('2026-03-10 08:00:00');
+        $this->actingAsJwt($user)->postJson('/api/v1/sync', [$acao])->assertOk();
+
+        // Retry da fila offline: a mesma ação reenviada, duas vezes, mais tarde.
+        $this->travelTo('2026-03-10 09:30:00');
+        $this->actingAsJwt($user)->postJson('/api/v1/sync', [$acao, $acao])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'success')
+            ->assertJsonPath('results.1.status', 'success');
+
+        $this->assertSame(2, $user->tasks()->count());
+        $this->assertSame('2026-03-10 08:00:00', $task->fresh()->completed_at->format('Y-m-d H:i:s'));
+    }
 }
