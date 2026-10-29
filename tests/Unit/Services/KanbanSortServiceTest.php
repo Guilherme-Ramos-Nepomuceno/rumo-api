@@ -135,7 +135,7 @@ class KanbanSortServiceTest extends TestCase
         $tasks = $this->column($user, 'pending', 6); // ordens 0..5
 
         // Move a tarefa da posição 1 para a 4: as de ordem 2..4 sobem uma posição.
-        $this->service->shiftOrder('pending', 1, 4);
+        $this->service->shiftOrder($user->id, 'pending', 1, 4);
 
         $this->assertSame(0, $this->orderOf($tasks[0]));
         $this->assertSame(1, $this->orderOf($tasks[1])); // a própria tarefa movida não é tocada
@@ -151,7 +151,7 @@ class KanbanSortServiceTest extends TestCase
         $tasks = $this->column($user, 'pending', 6);
 
         // Move a tarefa da posição 4 para a 1: as de ordem 1..3 descem uma posição.
-        $this->service->shiftOrder('pending', 4, 1);
+        $this->service->shiftOrder($user->id, 'pending', 4, 1);
 
         $this->assertSame(0, $this->orderOf($tasks[0]));
         $this->assertSame(2, $this->orderOf($tasks[1]));
@@ -166,7 +166,7 @@ class KanbanSortServiceTest extends TestCase
         $user = User::factory()->create();
         $tasks = $this->column($user, 'pending', 4);
 
-        $this->service->shiftOrder('pending', 2, 2);
+        $this->service->shiftOrder($user->id, 'pending', 2, 2);
 
         foreach ($tasks as $order => $task) {
             $this->assertSame($order, $this->orderOf($task));
@@ -179,7 +179,7 @@ class KanbanSortServiceTest extends TestCase
         $pending = $this->column($user, 'pending', 3);
         $inProgress = $this->column($user, 'in-progress', 3);
 
-        $this->service->shiftOrder('pending', 0, 2);
+        $this->service->shiftOrder($user->id, 'pending', 0, 2);
 
         $this->assertSame(0, $this->orderOf($pending[1]));
         foreach ($inProgress as $order => $task) {
@@ -187,23 +187,17 @@ class KanbanSortServiceTest extends TestCase
         }
     }
 
-    public function test_shift_nao_deveria_alterar_tarefas_de_outros_usuarios(): void
+    public function test_shift_nao_altera_tarefas_de_outros_usuarios(): void
     {
         $dono = User::factory()->create();
         $outro = User::factory()->create();
-        $this->column($dono, 'pending', 3);
+        $minhas = $this->column($dono, 'pending', 3);
         $alheias = $this->column($outro, 'pending', 3);
 
-        $this->service->shiftOrder('pending', 0, 2);
+        $this->service->shiftOrder($dono->id, 'pending', 0, 2);
 
-        if ($this->orderOf($alheias[1]) !== 1) {
-            $this->markTestIncomplete(
-                'BUG: KanbanSortService::shiftOrder() filtra só por status, sem usuário; '
-                .'reordenar a coluna de um usuário altera a ordem das tarefas de TODOS os usuários. '
-                .'Hoje o método não é chamado em nenhum lugar, mas é uma armadilha para quem usá-lo.'
-            );
-        }
-
+        $this->assertSame(0, $this->orderOf($minhas[1]));
+        $this->assertSame(1, $this->orderOf($minhas[2]));
         foreach ($alheias as $order => $task) {
             $this->assertSame($order, $this->orderOf($task));
         }
