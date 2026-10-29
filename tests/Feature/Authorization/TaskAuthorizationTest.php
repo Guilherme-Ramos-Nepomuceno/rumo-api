@@ -168,17 +168,34 @@ class TaskAuthorizationTest extends TestCase
         ]);
 
         $alheia = $this->alheia->fresh();
-        if ($alheia->order === 99 || $alheia->status === 'paused') {
-            $this->markTestIncomplete(
-                'BUG (IDOR): PATCH /api/v1/tasks/reorder alterou order/status de uma tarefa de OUTRO usuário '
-                ."(HTTP {$response->status()}). TaskController::reorder() só valida exists:tasks,id e "
-                .'KanbanSortService::reorderTasks() atualiza por id sem filtrar pelo usuário.'
-            );
-        }
 
-        $this->assertContains($response->status(), [403, 404, 422]);
+        $response->assertUnprocessable()->assertJsonValidationErrors('items.0.id');
         $this->assertSame(7, $alheia->order);
         $this->assertSame('pending', $alheia->status);
+    }
+
+    public function test_dono_reordena_as_proprias_tarefas(): void
+    {
+        $this->actingAsJwt($this->eu)->patchJson('/api/v1/tasks/reorder', [
+            'items' => [
+                ['id' => $this->minha->id, 'order' => 3, 'status' => 'in-progress'],
+            ],
+        ])->assertOk();
+
+        $minha = $this->minha->fresh();
+        $this->assertSame(3, $minha->order);
+        $this->assertSame('in-progress', $minha->status);
+    }
+
+    public function test_reordenar_com_status_invalido_e_rejeitado(): void
+    {
+        $this->actingAsJwt($this->eu)->patchJson('/api/v1/tasks/reorder', [
+            'items' => [
+                ['id' => $this->minha->id, 'order' => 3, 'status' => 'arquivada'],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('items.0.status');
+
+        $this->assertSame('pending', $this->minha->fresh()->status);
     }
 
     public function test_nao_associa_categoria_de_outro_usuario_ao_criar_tarefa(): void

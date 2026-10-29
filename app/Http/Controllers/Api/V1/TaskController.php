@@ -12,6 +12,7 @@ use App\Services\TaskRecurrenceService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
@@ -248,12 +249,16 @@ class TaskController extends Controller
     {
         $data = $request->validate([
             'items' => 'required|array',
-            'items.*.id' => 'required|uuid|exists:tasks,id',
+            'items.*.id' => [
+                'required',
+                'uuid',
+                Rule::exists('tasks', 'id')->where('user_id', $request->user()->id),
+            ],
             'items.*.order' => 'required|integer',
-            'items.*.status' => 'required|string',
+            'items.*.status' => 'required|in:pending,in-progress,paused,completed',
         ]);
 
-        $this->sortService->reorderTasks($data['items']);
+        $this->sortService->reorderTasks($data['items'], $request->user()->id);
 
         return response()->json(['message' => 'Tasks reordered successfully']);
     }

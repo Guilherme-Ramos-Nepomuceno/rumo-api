@@ -10,12 +10,13 @@ class KanbanSortService
     /**
      * Reordena uma lista de tarefas recebida do frontend.
      * Payload esperado: [ ['id' => uuid, 'order' => int, 'status' => string], ... ]
+     * Só altera tarefas que pertencem ao usuário informado.
      */
-    public function reorderTasks(array $items): void
+    public function reorderTasks(array $items, string $userId): void
     {
-        DB::transaction(function () use ($items) {
+        DB::transaction(function () use ($items, $userId) {
             foreach ($items as $item) {
-                Task::where('id', $item['id'])->update([
+                Task::where('id', $item['id'])->where('user_id', $userId)->update([
                     'order' => $item['order'],
                     'status' => $item['status']
                 ]);
