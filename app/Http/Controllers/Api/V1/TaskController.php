@@ -155,6 +155,9 @@ class TaskController extends Controller
         }
 
         return DB::transaction(function () use ($task, $data) {
+            // Status antes da edição: a recorrência só dispara na transição para completed
+            $wasCompleted = $task->status === 'completed';
+
             $taskData = collect($data)->except('subtasks')->toArray();
 
             // active_started_at pode chegar como ms (número) — converter para datetime
@@ -209,7 +212,9 @@ class TaskController extends Controller
                     'completed' => true,
                     'completed_at' => now()
                 ]);
-                $this->recurrenceService->handleRecurrence($task);
+                if (! $wasCompleted) {
+                    $this->recurrenceService->handleRecurrence($task);
+                }
             }
 
             return new TaskResource($task->load(['category', 'subtasks']));

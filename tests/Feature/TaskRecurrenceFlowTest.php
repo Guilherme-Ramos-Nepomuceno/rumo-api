@@ -30,7 +30,7 @@ class TaskRecurrenceFlowTest extends TestCase
         $this->assertSame(1, $user->tasks()->where('status', 'pending')->count());
     }
 
-    public function test_editar_tarefa_periodica_ja_concluida_nao_deveria_gerar_outra_ocorrencia(): void
+    public function test_editar_tarefa_periodica_ja_concluida_nao_gera_outra_ocorrencia(): void
     {
         $user = User::factory()->create();
         $task = Task::factory()->for($user)->periodic(1, 'days')->create();
@@ -40,20 +40,32 @@ class TaskRecurrenceFlowTest extends TestCase
             ->assertOk();
         $this->assertSame(2, $user->tasks()->count());
 
-        // Uma edição posterior (ex.: corrigir o título) da tarefa já concluída.
+        // Edições posteriores da tarefa já concluída (com ou sem reenviar o status).
         $this->actingAsJwt($user)
             ->putJson("/api/v1/tasks/{$task->id}", ['title' => 'Título corrigido'])
             ->assertOk();
+        $this->actingAsJwt($user)
+            ->putJson("/api/v1/tasks/{$task->id}", ['status' => 'completed', 'actual_satisfaction' => 5])
+            ->assertOk();
 
-        $total = $user->tasks()->count();
-        if ($total !== 2) {
-            $this->markTestIncomplete(
-                "BUG: cada PUT /api/v1/tasks/{id} numa tarefa periódica já concluída cria mais uma ocorrência ({$total} tarefas, esperado 2). "
-                .'TaskController::update() chama handleRecurrence() sempre que o status final é completed, '
-                .'e não só quando a tarefa acabou de ser concluída. O mesmo acontece no /sync (update_task).'
-            );
-        }
+        $this->assertSame(2, $user->tasks()->count());
+    }
 
-        $this->assertSame(2, $total);
+    public function test_sync_update_task_gera_ocorrencia_so_na_transicao_para_concluida(): void
+    {
+        $user = User::factory()->create();
+        $task = Task::factory()->for($user)->periodic(1, 'days')->create();
+
+        $acao = fn (array $payload) => ['action' => 'update_task', 'payload' => ['id' => $task->id] + $payload];
+
+        // A mesma ação reenviada (ex.: retry da fila offline) e uma edição posterior.
+        $this->actingAsJwt($user)->postJson('/api/v1/sync', [
+            $acao(['status' => 'completed']),
+            $acao(['status' => 'completed']),
+            $acao(['title' => 'Título corrigido']),
+        ])->assertOk();
+
+        $this->assertSame(2, $user->tasks()->count());
+        $this->assertSame(1, $user->tasks()->where('status', 'pending')->count());
     }
 }

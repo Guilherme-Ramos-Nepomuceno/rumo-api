@@ -37,6 +37,9 @@ namespace App\Http\Controllers\Api\V1;
                                 $task = $user->tasks()->find($payload['id']);
                             }
 
+                            // Status antes da edição: a recorrência só dispara na transição para completed
+                            $wasCompleted = $task?->status === 'completed';
+
                             unset($payload['user_id']);
 
                             $subtasksData = $payload['subtasks'] ?? null;
@@ -69,7 +72,9 @@ namespace App\Http\Controllers\Api\V1;
                                     'completed' => true,
                                     'completed_at' => now()
                                 ]);
-                                app(\App\Services\TaskRecurrenceService::class)->handleRecurrence($task);
+                                if (! $wasCompleted) {
+                                    app(\App\Services\TaskRecurrenceService::class)->handleRecurrence($task);
+                                }
                             }
 
                             if ($subtasksData !== null) {
