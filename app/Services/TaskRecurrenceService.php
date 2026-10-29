@@ -29,8 +29,8 @@ class TaskRecurrenceService
                 $nextEndDate->addWeeks($task->periodic_value);
                 break;
             case 'months':
-                $nextStartDate->addMonths($task->periodic_value);
-                $nextEndDate->addMonths($task->periodic_value);
+                $nextStartDate->addMonthsNoOverflow($task->periodic_value);
+                $nextEndDate->addMonthsNoOverflow($task->periodic_value);
                 break;
         }
 

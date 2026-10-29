@@ -100,7 +100,7 @@ class TaskRecurrenceServiceTest extends TestCase
         $this->assertSame('2027-01-10 08:00:00', $next->start_date->format('Y-m-d H:i:s'));
     }
 
-    public function test_recorrencia_mensal_no_fim_do_mes_nao_deveria_pular_o_mes_seguinte(): void
+    public function test_recorrencia_mensal_no_fim_do_mes_nao_pula_o_mes_seguinte(): void
     {
         $task = $this->periodicTask(1, 'months', [
             'start_date' => '2026-01-31 09:00:00',
@@ -108,18 +108,21 @@ class TaskRecurrenceServiceTest extends TestCase
         ]);
 
         $next = $this->service->handleRecurrence($task)->fresh();
-        $obtido = $next->start_date->format('Y-m-d');
 
-        if ($obtido !== '2026-02-28') {
-            $this->markTestIncomplete(
-                "BUG: tarefa mensal em 31/01 gerou a próxima ocorrência em {$obtido} (esperado 2026-02-28). "
-                .'TaskRecurrenceService usa addMonths(), que "transborda" para março em meses mais curtos; '
-                .'deveria usar addMonthsNoOverflow().'
-            );
-        }
+        $this->assertSame('2026-02-28 09:00:00', $next->start_date->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-02-28 18:00:00', $next->end_date->format('Y-m-d H:i:s'));
+    }
 
-        $this->assertSame('2026-02-28', $obtido);
-        $this->assertSame('2026-02-28', $next->end_date->format('Y-m-d'));
+    public function test_recorrencia_mensal_no_fim_do_mes_em_ano_bissexto(): void
+    {
+        $task = $this->periodicTask(1, 'months', [
+            'start_date' => '2028-01-31 09:00:00',
+            'end_date' => '2028-01-31 18:00:00',
+        ]);
+
+        $next = $this->service->handleRecurrence($task)->fresh();
+
+        $this->assertSame('2028-02-29', $next->start_date->format('Y-m-d'));
     }
 
     // ---------------------------------------------------------------------
