@@ -14,17 +14,34 @@ class JwtAuthenticate
         $token = $request->bearerToken() ?? $request->cookie('token');
 
         if (!$token) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthenticated();
         }
 
         try {
-            $payload = app(JwtService::class)->decode($token);
+            $jwt = app(JwtService::class);
+            $payload = $jwt->decode($token);
+
+            if ($jwt->isRevoked($payload)) {
+                return $this->unauthenticated();
+            }
+
             $user = User::findOrFail($payload->id);
             auth()->setUser($user);
+            // Disponível para o logout revogar este token
+            $request->attributes->set('jwt_payload', $payload);
         } catch (\Exception) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $this->unauthenticated();
         }
 
         return $next($request);
+    }
+
+    /**
+     * Apaga o cookie junto com o 401: o front não consegue removê-lo (é
+     * HttpOnly) e, sem isso, um token revogado ficaria preso no navegador.
+     */
+    private function unauthenticated()
+    {
+        return response()->json(['message' => 'Unauthenticated.'], 401)->withoutCookie('token');
     }
 }

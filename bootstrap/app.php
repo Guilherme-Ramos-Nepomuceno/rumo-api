@@ -15,6 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt.auth' => \App\Http\Middleware\JwtAuthenticate::class,
         ]);
         $middleware->redirectGuestsTo(fn () => null);
+        // Atrás do balanceador do Render: TRUSTED_PROXIES=* faz o $request->ip()
+        // usar o X-Forwarded-For que ele preenche. Não ligar sem um proxy na
+        // frente que reescreva esse header — o cliente poderia forjar o IP.
+        if ($trustedProxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $trustedProxies);
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn () => true);

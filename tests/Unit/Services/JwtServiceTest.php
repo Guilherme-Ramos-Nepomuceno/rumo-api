@@ -83,6 +83,33 @@ class JwtServiceTest extends TestCase
         $this->service->decode("{$header}.{$payloadFalso}.{$signature}");
     }
 
+    public function test_cada_token_tem_jti_proprio(): void
+    {
+        $a = $this->service->decode($this->service->encode('abc'));
+        $b = $this->service->decode($this->service->encode('abc'));
+
+        $this->assertNotEmpty($a->jti);
+        $this->assertNotSame($a->jti, $b->jti);
+    }
+
+    public function test_token_revogado_fica_revogado_e_os_outros_nao(): void
+    {
+        $revogado = $this->service->decode($this->service->encode('abc'));
+        $outro = $this->service->decode($this->service->encode('abc'));
+
+        $this->assertFalse($this->service->isRevoked($revogado));
+
+        $this->service->revoke($revogado);
+
+        $this->assertTrue($this->service->isRevoked($revogado));
+        $this->assertFalse($this->service->isRevoked($outro));
+    }
+
+    public function test_token_sem_jti_e_tratado_como_revogado(): void
+    {
+        $this->assertTrue($this->service->isRevoked((object) ['id' => 'abc', 'exp' => time() + 3600]));
+    }
+
     public function test_token_malformado_e_rejeitado(): void
     {
         $this->expectException(UnexpectedValueException::class);

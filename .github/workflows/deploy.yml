@@ -5,9 +5,36 @@ on:
     branches: [main]
 
 jobs:
+  # ── 0. Testes — nada vai para produção com a suíte quebrada ────────────────
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.5 (mesma versão da imagem de produção)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath
+          coverage: none
+
+      - name: Dependências
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHPUnit
+        env:
+          # Chave descartável só para a suíte (o .env não é versionado)
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: php artisan test
+
   # ── 1. Build da imagem e push para o GHCR ─────────────────────────────────
   build:
     name: Build & Push
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read

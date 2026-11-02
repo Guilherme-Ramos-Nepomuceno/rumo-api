@@ -7,19 +7,19 @@ use App\Models\User;
 use App\Services\JwtService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
     public function register(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => [
                 'required',
                 'string',
                 'min:12',
+                'max:255',
                 'regex:/[A-Z]/',
                 'regex:/[a-z]/',
                 'regex:/[0-9]/',
@@ -27,13 +27,14 @@ class AuthController extends Controller
             ],
         ],
         [
-            'password.min' => 'Password must be at least 12 characters',
-            'password.regex' => 'Password must contain uppercase, lowercase, number, and special character (!@#$%^&*)',
+            'name.required' => 'Informe seu nome.',
+            'email.required' => 'Informe seu e-mail.',
+            'email.email' => 'Informe um e-mail válido.',
+            'email.unique' => 'Este e-mail já está cadastrado.',
+            'password.required' => 'Informe uma senha.',
+            'password.min' => 'A senha deve ter pelo menos 12 caracteres.',
+            'password.regex' => 'A senha deve ter letra maiúscula, minúscula, número e caractere especial (!@#$%^&*).',
         ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors(), 422);
-        }
 
         $user = User::create([
             'name' => $request->name,
@@ -48,10 +49,15 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $user = User::where('email', $request->email)->first();
+        $credentials = $request->validate([
+            'email' => 'required|string|email|max:255',
+            'password' => 'required|string|max:255',
+        ]);
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            return response()->json(['message' => 'Invalid login details'], 401);
+        $user = User::where('email', $credentials['email'])->first();
+
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            return response()->json(['message' => 'E-mail ou senha incorretos.'], 401);
         }
 
         $token = app(JwtService::class)->encode($user->id);
@@ -65,19 +71,24 @@ class AuthController extends Controller
         return response()->json(['name' => $user->name, 'email' => $user->email]);
     }
 
+    /**
+     * O token vai só no cookie HttpOnly — nunca no corpo — para que nenhum
+     * JavaScript (nem um XSS) consiga lê-lo.
+     */
     private function tokenResponse(string $token, User $user)
     {
         return response()
             ->json([
-                'token' => $token,
-                'user'  => ['name' => $user->name, 'email' => $user->email],
+                'user' => ['name' => $user->name, 'email' => $user->email],
             ])
-            ->cookie('token', $token, 60 * 24 * 7, '/', null,
+            ->cookie('token', $token, intdiv(config('jwt.ttl'), 60), '/', null,
                      config('app.env') === 'production', true, false, 'lax');
     }
 
     public function logout(Request $request)
     {
+        app(JwtService::class)->revoke($request->attributes->get('jwt_payload'));
+
         return response()
             ->json(['message' => 'Logged out'])
             ->withoutCookie('token');

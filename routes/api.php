@@ -10,9 +10,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     
-    // Auth Routes
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    // Auth Routes — limitadas por IP contra força bruta e criação de contas em massa
+    // (limitadores definidos no AppServiceProvider)
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
     // Protected Routes
     Route::middleware(['jwt.auth'])->group(function () {
@@ -36,9 +37,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/stats/performance', [StatsController::class, 'performance']);
         Route::get('/stats/estimation-patterns', [StatsController::class, 'estimationPatterns']);
         Route::get('/stats/weekly-review', [StatsController::class, 'weeklyReview']);
-
-        // Global Sync
-        Route::post('/sync', [\App\Http\Controllers\Api\V1\SyncController::class, 'sync'])->middleware('throttle:30,1');
 
         // Subtasks
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);

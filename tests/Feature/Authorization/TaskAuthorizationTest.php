@@ -242,40 +242,4 @@ class TaskAuthorizationTest extends TestCase
         $this->assertModelMissing($this->minha);
         $this->assertModelExists($this->alheia);
     }
-
-    // ---------------------------------------------------------------------
-    // Sincronização offline (/sync) não pode tocar em tarefas alheias
-    // ---------------------------------------------------------------------
-
-    public function test_sync_update_task_com_id_alheio_nao_altera_a_tarefa_do_outro(): void
-    {
-        $this->actingAsJwt($this->eu)->postJson('/api/v1/sync', [
-            ['action' => 'update_task', 'payload' => [
-                'id' => $this->alheia->id,
-                'title' => 'Invadido',
-                'start_date' => '2026-01-01',
-                'end_date' => '2026-01-02',
-            ]],
-        ])->assertOk();
-
-        $this->assertSame('Tarefa do outro', $this->alheia->fresh()->title);
-        $this->assertSame($this->outro->id, $this->alheia->fresh()->user_id);
-    }
-
-    public function test_sync_delete_e_complete_com_id_alheio_sao_ignorados(): void
-    {
-        $subtask = Subtask::factory()->for($this->alheia)->create();
-
-        $this->actingAsJwt($this->eu)->postJson('/api/v1/sync', [
-            ['action' => 'complete_task', 'payload' => ['id' => $this->alheia->id]],
-            ['action' => 'subtask_tick', 'payload' => ['id' => $subtask->id]],
-            ['action' => 'delete_task', 'payload' => ['id' => $this->alheia->id]],
-        ])->assertOk()
-            ->assertJsonPath('results.0.status', 'ignored')
-            ->assertJsonPath('results.1.status', 'ignored');
-
-        $this->assertModelExists($this->alheia);
-        $this->assertSame('pending', $this->alheia->fresh()->status);
-        $this->assertFalse($subtask->fresh()->completed);
-    }
 }

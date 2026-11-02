@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Limitadores nomeados: o "throttle:N,M" anônimo usa a mesma chave (IP)
+        // em todas as rotas, e aí cadastro e login gastariam a mesma cota
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by('login|'.self::clientIp($request)));
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by('register|'.self::clientIp($request)));
+    }
+
+    /**
+     * IP do usuário. Vindo pelo proxy do front, o IP real chega em
+     * X-Rumo-Client-Ip — aceito só junto do segredo compartilhado, senão
+     * qualquer um forjaria o header para escapar do rate limit.
+     */
+    public static function clientIp(Request $request): string
+    {
+        $secret = config('services.front_proxy.secret');
+        $forwarded = $request->header('X-Rumo-Client-Ip');
+
+        if ($secret && $forwarded
+            && hash_equals($secret, (string) $request->header('X-Rumo-Proxy-Secret'))
+            && filter_var($forwarded, FILTER_VALIDATE_IP)) {
+            return $forwarded;
+        }
+
+        return $request->ip();
     }
 }

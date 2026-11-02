@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Objective;
 use App\Models\Task;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ObjectiveController extends Controller
 {
@@ -25,7 +26,7 @@ class ObjectiveController extends Controller
         $data = $request->validate([
             'title'       => 'required|string|max:255',
             'description' => 'nullable|string',
-            'category_id' => 'nullable|uuid',
+            'category_id' => ['nullable', 'uuid', $this->categoriaVisivel($request)],
             'target_date' => 'nullable|date',
             'status'      => 'in:active,achieved,abandoned',
         ]);
@@ -41,7 +42,7 @@ class ObjectiveController extends Controller
         $data = $request->validate([
             'title'       => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'category_id' => 'nullable|uuid',
+            'category_id' => ['nullable', 'uuid', $this->categoriaVisivel($request)],
             'target_date' => 'nullable|date',
             'status'      => 'in:active,achieved,abandoned',
         ]);
@@ -79,6 +80,17 @@ class ObjectiveController extends Controller
         $objective->recalculateProgress();
 
         return response()->json($this->format($objective->load(['category', 'tasks'])));
+    }
+
+    /**
+     * A categoria precisa ser do próprio usuário ou do sistema — senão o
+     * objetivo exporia label, cor e ícone de categorias de outras pessoas.
+     */
+    private function categoriaVisivel(Request $request)
+    {
+        return Rule::exists('categories', 'id')->where(function ($q) use ($request) {
+            $q->where('user_id', $request->user()->id)->orWhere('is_system', true);
+        });
     }
 
     private function format(Objective $o): array

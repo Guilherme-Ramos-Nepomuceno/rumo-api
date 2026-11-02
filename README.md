@@ -4,7 +4,7 @@
 [![Licença](https://img.shields.io/badge/licença-MIT-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-desenvolvimento-orange.svg)]()
 
-Backend robusto para a plataforma **Rumo**, focado em sincronização offline-first, gestão de tarefas via Kanban e análises preditivas de produtividade.
+Backend robusto para a plataforma **Rumo**, focado em gestão de tarefas via Kanban e análises preditivas de produtividade.
 
 ## Início Rápido
 
@@ -66,8 +66,10 @@ graph TD
 | `DB_CONNECTION` | Driver do banco de dados | S | `pgsql` |
 | `DB_HOST` | Host do banco | S | `127.0.0.1` |
 | `DB_DATABASE` | Nome do banco | S | `rumo_db` |
-| `SANCTUM_STATEFUL_DOMAINS` | Domínios para SPA Auth | N | - |
-| `TOKEN_EXPIRATION_HOURS` | Limite de inatividade | S | `24` |
+| `JWT_SECRET` | Segredo de assinatura dos tokens JWT (validade de 7 dias, em `config/jwt.php`) | S | - |
+| `FRONT_PROXY_SECRET` | Segredo compartilhado com o front (`API_PROXY_SECRET` lá). Só com ele o header `X-Rumo-Client-Ip` é aceito como IP do usuário no rate limit | S em produção | - |
+| `TRUSTED_PROXIES` | Proxies confiáveis para o `X-Forwarded-For`. No Render use `*`; deixe vazio sem um proxy na frente | N | - |
+| `CORS_ALLOWED_ORIGINS` | Origens liberadas no CORS, separadas por vírgula. O front oficial usa o mesmo domínio (via proxy) e não precisa disso | N | `http://localhost:3000` |
 
 ---
 
@@ -126,9 +128,22 @@ Endurecimento de segurança abrangente, implementado a partir dos achados de um 
 
 ### Correções de Alta Prioridade
 
-**Rate Limiting - Endpoint /sync**
-- Adicionado o middleware `throttle:30,1` ao endpoint `/sync`
-- Impacto: limita as operações de sincronização a 30 requisições por minuto por usuário
+**Rate Limiting - Login e Cadastro**
+- `POST /auth/login`: 5 tentativas por minuto por IP (limitador `login`)
+- `POST /auth/register`: 10 cadastros por hora por IP (limitador `register`)
+- Os limitadores são nomeados (`AppServiceProvider`) para que um não gaste a cota do outro
+- Impacto: impede força bruta de senha e criação de contas em massa
+
+**Token só em Cookie HttpOnly**
+- Login e cadastro devolvem o JWT apenas no cookie `token` (`HttpOnly`, `SameSite=Lax`, `Secure` em produção) — nunca no corpo
+- O front acessa a API pelo próprio domínio (proxy do Next), então o cookie é first-party
+- Toda resposta 401 apaga o cookie, para um token inválido não ficar preso no navegador
+- Atrás do proxy, o rate limit usa o IP real enviado em `X-Rumo-Client-Ip`, aceito só com `X-Rumo-Proxy-Secret` correto
+
+**Revogação de Token no Logout**
+- Cada JWT tem um `jti`; o logout guarda esse `jti` no cache até o token expirar
+- O middleware recusa tokens revogados e tokens sem `jti` (emitidos antes desta mudança)
+- Impacto: um token vazado deixa de valer quando o usuário sai, sem derrubar as outras sessões
 
 **Cookies httpOnly - Tokens de Autenticação**
 - O backend retorna o token em um cookie httpOnly (flags secure, httpOnly, SameSite=lax)
@@ -159,7 +174,7 @@ Endurecimento de segurança abrangente, implementado a partir dos achados de um 
 ✓ **TaskPolicy** - Verificações de autorização adequadas
 ✓ **Proteção contra Mass Assignment** - Arrays fillable definidos corretamente
 ✓ **SQL Injection** - Prepared statements via Eloquent ORM
-✓ **Expiração de Token** - Middleware ValidateTokenExpiration aplica o limite de 24 horas
+✓ **Expiração de Token** - O JWT expira em 7 dias (`config/jwt.php`) e é revogado no logout
 ✓ **Isolamento de Usuários** - Todas as consultas filtradas pelo user_id do usuário autenticado
 ✓ **CSRF** - Proteção CSRF nativa do Laravel para envio de formulários
 
@@ -173,24 +188,19 @@ Para o deploy em produção:
    - `LOG_LEVEL=warning`
 
 2. **Configuração de CORS:**
-   - Se backend e frontend estiverem em domínios diferentes, garanta que:
-   - `allowed_origins` inclua o domínio do frontend
-   - `supports_credentials` esteja habilitado
-   - `allowed_methods` inclua DELETE, PUT, PATCH
+   - Defina `CORS_ALLOWED_ORIGINS` com o domínio do frontend (ex.: `https://app.exemplo.com`)
+   - Sem a variável, só `http://localhost:3000` é liberado
 
 3. **Credenciais do Banco:**
    - Armazene em variáveis de ambiente seguras, NÃO no .env
    - Use réplicas somente leitura separadas para relatórios, se possível
 
 4. **Segurança dos Tokens:**
-   - Monitore o rate limiting do `/sync` nos logs
-   - Considere implementar rate limiting por IP para proteção adicional
+   - Monitore respostas 429 do login nos logs
    - Monitore a criação de tokens em busca de padrões incomuns
 
 ### Melhorias Futuras
 
-- **Content Security Policy (CSP):** Adicionar headers CSP para prevenir XSS
-- **Endurecimento de CORS:** Implementar uma política de CORS mais restrita
 - **Versionamento de API:** Considerar o versionamento da API para futuras mudanças incompatíveis
 - **Log de Auditoria:** Registrar operações sensíveis (exclusão de categorias, eventos de autenticação)
 - **Autenticação de Dois Fatores:** Implementar 2FA para segurança adicional

@@ -5,9 +5,8 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [
-        'http://localhost:3000',
-    ],
+    // Lista separada por vírgula, ex.: "https://rumo.app,https://www.rumo.app"
+    'allowed_origins' => array_filter(array_map('trim', explode(',', env('CORS_ALLOWED_ORIGINS', 'http://localhost:3000')))),
 
     'allowed_origins_patterns' => [],
 
