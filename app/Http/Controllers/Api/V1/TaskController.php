@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Services\TaskProgressService;
 use App\Services\KanbanSortService;
 use App\Services\TaskRecurrenceService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,18 +59,29 @@ class TaskController extends Controller
         ]);
 
         $query = $request->user()->tasks()
-            ->with(['category'])
             ->where('status', 'completed');
 
+        // Dias inteiros no fuso do usuário: o end_date inclui o próprio dia
+        $tz = $this->userTimezone($request);
         if (!empty($validated['start_date'])) {
-            $query->where('completed_at', '>=', $validated['start_date']);
+            $query->where('completed_at', '>=', Carbon::parse($validated['start_date'], $tz)->startOfDay()->utc());
         }
 
         if (!empty($validated['end_date'])) {
-            $query->where('completed_at', '<=', $validated['end_date']);
+            $query->where('completed_at', '<=', Carbon::parse($validated['end_date'], $tz)->endOfDay()->utc());
         }
 
-        return TaskResource::collection($query->latest('completed_at')->paginate(20));
+        // Totais de todo o histórico (não só da página), para o cabeçalho
+        $stats = [
+            'total' => (clone $query)->count(),
+            'total_time_seconds' => (int) (clone $query)->sum('elapsed_time'),
+            'avg_satisfaction' => ($avg = (clone $query)->whereNotNull('actual_satisfaction')->avg('actual_satisfaction')) !== null
+                ? round((float) $avg, 2)
+                : null,
+        ];
+
+        return TaskResource::collection($query->with(['category'])->latest('completed_at')->paginate(20))
+            ->additional(['stats' => $stats]);
     }
 
 

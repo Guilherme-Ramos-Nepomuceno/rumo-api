@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -29,9 +30,11 @@ class StatsController extends Controller
             'category_id' => 'nullable|string|max:255',
         ]);
 
-        $startDate = Carbon::parse($validated['start_date'] ?? now()->subYear())->startOfDay();
-        $endDate = Carbon::parse($validated['end_date'] ?? now())->endOfDay();
-        $categoryId = $this->mapCategoryId($validated['category_id'] ?? null);
+        // Dias inteiros no fuso do usuário, convertidos para UTC (como estão no banco)
+        $tz = $this->userTimezone($request);
+        $startDate = Carbon::parse($validated['start_date'] ?? now($tz)->subYear()->toDateString(), $tz)->startOfDay()->utc();
+        $endDate = Carbon::parse($validated['end_date'] ?? now($tz)->toDateString(), $tz)->endOfDay()->utc();
+        $categoryId = Category::resolveId($validated['category_id'] ?? null);
 
         $query = $user->tasks()
             ->where('status', 'completed')
@@ -42,24 +45,19 @@ class StatsController extends Controller
             $query->where('category_id', $categoryId);
         }
 
-        $activities = $query->select(
-            DB::raw('DATE(completed_at) as date'),
-            'category_id',
-            DB::raw('count(*) as count')
-        )
-        ->groupBy('date', 'category_id')
-        ->orderBy('date')
-        ->get();
+        // Agrupa em PHP: o dia de cada conclusão depende do fuso do usuário,
+        // e o DATE() do banco usaria o dia em UTC
+        $activities = $query->get(['completed_at', 'category_id'])
+            ->groupBy(fn ($task) => $task->completed_at->copy()->setTimezone($tz)->toDateString().'|'.$task->category_id)
+            ->map(fn ($group, $key) => [
+                'date' => explode('|', $key)[0],
+                'category' => $group->first()->category_id ?? 'others',
+                'count' => $group->count(),
+            ])
+            ->sortBy('date')
+            ->values();
 
-        return response()->json([
-            'data' => $activities->map(function ($activity) {
-                return [
-                    'date' => $activity->date,
-                    'category' => $activity->category_id ?? 'others',
-                    'count' => (int) $activity->count
-                ];
-            })
-        ]);
+        return response()->json(['data' => $activities]);
     }
 
     public function performance(Request $request)
@@ -72,17 +70,24 @@ class StatsController extends Controller
             'category_id' => 'nullable|string|max:255',
         ]);
 
-        $month = $validated['month'] ?? now()->format('Y-m');
+        $tz = $this->userTimezone($request);
+        $month = $validated['month'] ?? now($tz)->format('Y-m');
 
-        $startOfMonth = Carbon::parse($month . '-01')->startOfMonth();
-        $endOfMonth = Carbon::parse($month . '-01')->endOfMonth();
+        $startOfMonth = Carbon::parse($month . '-01', $tz)->startOfMonth()->utc();
+        $endOfMonth = Carbon::parse($month . '-01', $tz)->endOfMonth()->utc();
 
         $difficultyCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty');
         $actualDifficultyCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty');
 
-        $performance = $user->tasks()
+        $query = $user->tasks()
             ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startOfMonth, $endOfMonth])
+            ->whereBetween('completed_at', [$startOfMonth, $endOfMonth]);
+
+        if ($categoryId = Category::resolveId($validated['category_id'] ?? null)) {
+            $query->where('category_id', $categoryId);
+        }
+
+        $performance = $query
             ->select(
                 'id',
                 'title',
@@ -99,11 +104,11 @@ class StatsController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $performance->map(function ($item) {
+            'data' => $performance->map(function ($item) use ($tz) {
                 return [
                     'id' => $item->id,
                     'title' => $item->title,
-                    'date' => Carbon::parse($item->completed_at)->toDateString(),
+                    'date' => $item->completed_at->copy()->setTimezone($tz)->toDateString(),
                     'category' => $item->category_id ?? 'others',
                     'expected_difficulty' => $item->expected_difficulty_num !== null ? (float)$item->expected_difficulty_num : null,
                     'actual_difficulty' => $item->actual_difficulty_num !== null ? (float)$item->actual_difficulty_num : null,
@@ -116,59 +121,6 @@ class StatsController extends Controller
         ]);
     }
 
-    private function mapCategoryId($categoryId)
-    {
-        // Skip if already a UUID or empty
-        if (!$categoryId || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $categoryId)) {
-            return $categoryId;
-        }
-
-        // Cache label→UUID mapping in memory (static) to avoid repeated queries
-        static $categoryCache = [];
-
-        if (isset($categoryCache[$categoryId])) {
-            return $categoryCache[$categoryId];
-        }
-
-        $mapping = [
-            'study' => 'Estudo',
-            'work' => 'Trabalho',
-            'health' => 'Saúde',
-            'training' => 'Treino',
-            'leisure' => 'Lazer',
-            'water' => 'Água',
-            'food' => 'Alimentação',
-            'home' => 'Casa',
-            'others' => 'Outros'
-        ];
-
-        $mappedLabel = $mapping[$categoryId] ?? $categoryId;
-        $cat = \App\Models\Category::where('label', $mappedLabel)->first();
-        $result = $cat?->id;
-
-        // Cache the result for future calls in this request
-        $categoryCache[$categoryId] = $result;
-
-        return $result;
-    }
-
-    private function getFrontendCategoryKey($label)
-    {
-        $mapping = [
-            'Estudo' => 'study',
-            'Trabalho' => 'work',
-            'Saúde' => 'health',
-            'Treino' => 'training',
-            'Lazer' => 'leisure',
-            'Água' => 'water',
-            'Alimentação' => 'food',
-            'Casa' => 'home',
-            'Outros' => 'others'
-        ];
-
-        return $mapping[$label] ?? 'others';
-    }
-
     public function weeklyReview(Request $request)
     {
         $user = $request->user();
@@ -178,19 +130,20 @@ class StatsController extends Controller
             'week' => 'nullable|string|regex:/^\d{4}-W\d{1,2}$/',
         ]);
 
-        // Calcular segunda e domingo da semana ISO
-        $weekStr = $validated['week'] ?? now()->format('Y-\WW');
+        // Semana ISO no fuso do usuário ("o" é o ano ISO: 31/12 pode ser da W01 do ano seguinte)
+        $tz = $this->userTimezone($request);
+        $weekStr = $validated['week'] ?? now($tz)->format('o-\WW');
         [$year, $weekNum] = explode('-W', $weekStr);
-        $monday = Carbon::now()->setISODate((int)$year, (int)$weekNum)->startOfDay();
+        $monday = Carbon::now($tz)->setISODate((int)$year, (int)$weekNum)->startOfDay();
         $sunday = $monday->copy()->addDays(6)->endOfDay();
 
         $prevMonday = $monday->copy()->subWeek();
         $prevSunday = $sunday->copy()->subWeek();
 
-        $buildSummary = function ($start, $end) use ($user) {
+        $buildSummary = function ($start, $end) use ($user, $tz) {
             $tasks = $user->tasks()
                 ->where('status', 'completed')
-                ->whereBetween('completed_at', [$start, $end])
+                ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
                 ->select('id', 'title', 'category_id', 'elapsed_time', 'estimated_time',
                          'expected_difficulty', 'actual_difficulty', 'actual_satisfaction',
                          'completed_at')
@@ -208,9 +161,6 @@ class StatsController extends Controller
                 $byCategory[$catId]['time'] += $t->elapsed_time;
             }
 
-            $diffCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty');
-            $expDiffCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty');
-
             return [
                 'total_completed'        => $count,
                 'total_time_seconds'     => (int) $totalTime,
@@ -223,7 +173,7 @@ class StatsController extends Controller
                     'elapsed_time'     => $t->elapsed_time,
                     'estimated_time'   => $t->estimated_time,
                     'actual_satisfaction' => $t->actual_satisfaction,
-                    'completed_at'     => $t->completed_at?->toDateString(),
+                    'completed_at'     => $t->completed_at?->copy()->setTimezone($tz)->toDateString(),
                 ])->values(),
             ];
         };
@@ -260,7 +210,7 @@ class StatsController extends Controller
             ->where('completed_at', '>=', now()->subDays(90));
 
         if (!empty($validated['category_id'])) {
-            $resolvedId = \App\Models\Category::resolveId($validated['category_id']);
+            $resolvedId = Category::resolveId($validated['category_id']);
             if ($resolvedId) $query->where('category_id', $resolvedId);
         }
 

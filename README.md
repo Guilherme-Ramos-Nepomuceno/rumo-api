@@ -64,6 +64,7 @@ graph TD
 | `JWT_SECRET` | Segredo de assinatura dos tokens JWT (validade de 7 dias, em `config/jwt.php`) | S | - |
 | `FRONT_PROXY_SECRET` | Segredo compartilhado com o front (`API_PROXY_SECRET` lá). Só com ele o header `X-Rumo-Client-Ip` é aceito como IP do usuário no rate limit | S em produção | - |
 | `TRUSTED_PROXIES` | Proxies confiáveis para o `X-Forwarded-For`. No Render use `*`; deixe vazio sem um proxy na frente | N | - |
+| `APP_USER_TIMEZONE` | Fuso padrão para agrupar datas por dia quando o front não manda `X-Timezone` (o front manda o fuso do navegador). As datas ficam em UTC no banco | N | `America/Sao_Paulo` |
 | `CORS_ALLOWED_ORIGINS` | Origens liberadas no CORS, separadas por vírgula. O front oficial usa o mesmo domínio (via proxy) e não precisa disso | N | `http://localhost:3000` |
 
 ---

@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Fuso usado para agrupar datas por dia quando o front não manda o
+    // header X-Timezone (os horários continuam gravados em UTC)
+    'user_timezone' => env('APP_USER_TIMEZONE', 'America/Sao_Paulo'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
