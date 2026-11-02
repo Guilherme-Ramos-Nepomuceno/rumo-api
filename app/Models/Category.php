@@ -10,6 +10,9 @@ class Category extends Model
 {
     use HasFactory, HasUuids;
 
+    /** Categoria do sistema que recebe as tarefas de uma categoria excluída */
+    public const FALLBACK_LABEL = 'Outros';
+
     protected $fillable = [
         'user_id',
         'label',

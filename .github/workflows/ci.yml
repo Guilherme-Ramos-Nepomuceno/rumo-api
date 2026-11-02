@@ -1,0 +1,47 @@
+name: CI
+
+# O deploy é feito pelo Render (render.yaml) a cada push na main, mas só depois
+# que estes checks passam (autoDeployTrigger: checksPass).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.5 (mesma versão da imagem de produção)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath
+          coverage: none
+
+      - name: Dependências
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHPUnit
+        env:
+          # Chave descartável só para a suíte (o .env não é versionado)
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: php artisan test
+
+  docker:
+    name: Build da imagem
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Garante que a imagem que o Render vai buildar continua buildando
+      - name: docker build
+        run: docker build -t rumo-api:ci .

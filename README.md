@@ -8,22 +8,17 @@ Backend robusto para a plataforma **Rumo**, focado em gestão de tarefas via Kan
 
 ## Início Rápido
 
-Para rodar o projeto em menos de 2 minutos utilizando Docker (Laravel Sail):
+Para rodar o projeto em menos de 2 minutos utilizando Docker:
 
 ```bash
-# 1. Instale as dependências (caso não tenha rodado ainda)
-docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" -w /var/www/html composer install
-
-# 2. Configure o ambiente
+# 1. Configure o ambiente (preencha DB_* e JWT_SECRET)
 cp .env.example .env
-./vendor/bin/sail artisan key:generate
 
-# 3. Suba os containers
-./vendor/bin/sail up -d
-
-# 4. Rode as migrations e seeders
-./vendor/bin/sail artisan migrate --seed
+# 2. Suba a API (porta 8080) e o PostgreSQL
+docker compose up -d --build
 ```
+
+O container da API roda PHP-FPM e nginx juntos — a mesma imagem usada no Render. Ao subir, ele roda as migrations e cria as categorias do sistema. O `docker-compose.override.yml` (local, fora do Git) pode trocar o build para o stage `development`, com xdebug e o código montado por volume.
 
 ---
 
@@ -178,24 +173,19 @@ Endurecimento de segurança abrangente, implementado a partir dos achados de um 
 ✓ **Isolamento de Usuários** - Todas as consultas filtradas pelo user_id do usuário autenticado
 ✓ **CSRF** - Proteção CSRF nativa do Laravel para envio de formulários
 
-### Notas de Deploy
+### Deploy (Render)
 
-Para o deploy em produção:
+O `render.yaml` descreve a API (Docker) e o PostgreSQL. No Render: **New > Blueprint** e aponte para este repositório.
 
-1. **Variáveis de Ambiente:**
-   - `APP_DEBUG=false`
-   - `APP_ENV=production`
-   - `LOG_LEVEL=warning`
+1. **Antes do primeiro deploy**, preencha no painel:
+   - `APP_KEY` — gere com `php artisan key:generate --show`
+   - `FRONT_PROXY_SECRET` — o mesmo valor de `API_PROXY_SECRET` no projeto da Vercel
+2. O resto já vem no blueprint: `APP_ENV=production`, `APP_DEBUG=false`, `JWT_SECRET` gerado, `TRUSTED_PROXIES=*`, banco via `DB_URL`, logs em stderr.
+3. **Deploy automático**: a cada push na `main`, depois que o CI do GitHub Actions passa (`autoDeployTrigger: checksPass`).
+4. **Planos**: o blueprint usa os planos gratuitos para teste — o serviço hiberna sem uso e o banco gratuito expira. Troque antes de ter usuários reais.
+5. **CORS**: o front oficial acessa a API pelo próprio domínio (proxy da Vercel), então não precisa de `CORS_ALLOWED_ORIGINS`.
 
-2. **Configuração de CORS:**
-   - Defina `CORS_ALLOWED_ORIGINS` com o domínio do frontend (ex.: `https://app.exemplo.com`)
-   - Sem a variável, só `http://localhost:3000` é liberado
-
-3. **Credenciais do Banco:**
-   - Armazene em variáveis de ambiente seguras, NÃO no .env
-   - Use réplicas somente leitura separadas para relatórios, se possível
-
-4. **Segurança dos Tokens:**
+**Segurança dos Tokens:**
    - Monitore respostas 429 do login nos logs
    - Monitore a criação de tokens em busca de padrões incomuns
 
