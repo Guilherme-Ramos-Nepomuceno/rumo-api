@@ -62,7 +62,7 @@ class AccountTest extends TestCase
         $this->actingAsJwt($this->user)
             ->patchJson('/api/v1/account', ['email' => 'nova@example.com'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('current_password');
+            ->assertJsonPath('errors.current_password.0', 'Informe a senha atual.');
         $this->actingAsJwt($this->user)
             ->patchJson('/api/v1/account', ['email' => 'nova@example.com', 'current_password' => 'errada'])
             ->assertUnprocessable();

@@ -126,7 +126,11 @@ class AccountController extends Controller
 
     private function ensurePassword($user, ?string $password, string $field = 'current_password'): void
     {
-        if (! $password || ! Hash::check($password, $user->password)) {
+        if (! $password) {
+            throw ValidationException::withMessages([$field => 'Informe a senha atual.']);
+        }
+
+        if (! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([$field => 'Senha incorreta.']);
         }
     }
