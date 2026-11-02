@@ -92,4 +92,29 @@ class CategoryAuthorizationTest extends TestCase
 
         $this->assertModelMissing($this->minha);
     }
+
+    public function test_excluir_categoria_move_as_tarefas_para_outros(): void
+    {
+        $outros = Category::factory()->system()->create(['label' => Category::FALLBACK_LABEL]);
+        $tarefa = Task::factory()->for($this->eu)->create(['category_id' => $this->minha->id]);
+
+        $this->actingAsJwt($this->eu)
+            ->deleteJson("/api/v1/categories/{$this->minha->id}")
+            ->assertNoContent();
+
+        $this->assertModelExists($tarefa);
+        $this->assertSame($outros->id, $tarefa->fresh()->category_id);
+    }
+
+    public function test_sem_outros_as_tarefas_ficam_sem_categoria(): void
+    {
+        $tarefa = Task::factory()->for($this->eu)->create(['category_id' => $this->minha->id]);
+
+        $this->actingAsJwt($this->eu)
+            ->deleteJson("/api/v1/categories/{$this->minha->id}")
+            ->assertNoContent();
+
+        $this->assertModelExists($tarefa);
+        $this->assertNull($tarefa->fresh()->category_id);
+    }
 }

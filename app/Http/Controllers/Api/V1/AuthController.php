@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\JwtService;
+use App\Support\PasswordRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -15,25 +16,14 @@ class AuthController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => [
-                'required',
-                'string',
-                'min:12',
-                'max:255',
-                'regex:/[A-Z]/',
-                'regex:/[a-z]/',
-                'regex:/[0-9]/',
-                'regex:/[!@#$%^&*]/',
-            ],
+            'password' => PasswordRules::rules(),
         ],
         [
             'name.required' => 'Informe seu nome.',
             'email.required' => 'Informe seu e-mail.',
             'email.email' => 'Informe um e-mail válido.',
             'email.unique' => 'Este e-mail já está cadastrado.',
-            'password.required' => 'Informe uma senha.',
-            'password.min' => 'A senha deve ter pelo menos 12 caracteres.',
-            'password.regex' => 'A senha deve ter letra maiúscula, minúscula, número e caractere especial (!@#$%^&*).',
+            ...PasswordRules::messages(),
         ]);
 
         $user = User::create([
@@ -42,9 +32,7 @@ class AuthController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        $token = app(JwtService::class)->encode($user->id);
-
-        return $this->tokenResponse($token, $user);
+        return $this->sessionResponse($user);
     }
 
     public function login(Request $request)
@@ -60,9 +48,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'E-mail ou senha incorretos.'], 401);
         }
 
-        $token = app(JwtService::class)->encode($user->id);
-
-        return $this->tokenResponse($token, $user);
+        return $this->sessionResponse($user);
     }
 
     public function me(Request $request)
@@ -71,18 +57,13 @@ class AuthController extends Controller
         return response()->json(['name' => $user->name, 'email' => $user->email]);
     }
 
-    /**
-     * O token vai só no cookie HttpOnly — nunca no corpo — para que nenhum
-     * JavaScript (nem um XSS) consiga lê-lo.
-     */
-    private function tokenResponse(string $token, User $user)
+    private function sessionResponse(User $user)
     {
         return response()
             ->json([
                 'user' => ['name' => $user->name, 'email' => $user->email],
             ])
-            ->cookie('token', $token, intdiv(config('jwt.ttl'), 60), '/', null,
-                     config('app.env') === 'production', true, false, 'lax');
+            ->withCookie(app(JwtService::class)->sessionCookie($user));
     }
 
     public function logout(Request $request)
@@ -91,6 +72,19 @@ class AuthController extends Controller
 
         return response()
             ->json(['message' => 'Logged out'])
+            ->withoutCookie('token');
+    }
+
+    /**
+     * Sai de todos os dispositivos: invalida todos os tokens do usuário,
+     * inclusive o desta sessão.
+     */
+    public function logoutAll(Request $request)
+    {
+        $request->user()->revokeAllTokens();
+
+        return response()
+            ->json(['message' => 'Todas as sessões foram encerradas.'])
             ->withoutCookie('token');
     }
 }

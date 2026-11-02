@@ -18,6 +18,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasUuids;
 
+    // Igual ao default do banco, para valer já no model recém-criado
+    protected $attributes = [
+        'token_version' => 0,
+    ];
+
     /**
      * Get the attributes that should be cast.
      *
@@ -28,7 +33,16 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'token_version' => 'integer',
         ];
+    }
+
+    /**
+     * Invalida todos os tokens já emitidos (o "ver" deles deixa de bater).
+     */
+    public function revokeAllTokens(): void
+    {
+        $this->increment('token_version');
     }
 
     public function tasks()

@@ -7,6 +7,7 @@ use App\Http\Resources\CategoryResource;
 use App\Models\Category;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
@@ -68,10 +69,17 @@ class CategoryController extends Controller
             return response()->json(['message' => 'System categories cannot be deleted'], 403);
         }
 
-        // Delete all tasks linked to this category before removing it
-        $category->tasks()->delete();
+        // As tarefas não somem com a categoria: vão para "Outros" (do sistema),
+        // ou ficam sem categoria se ela não existir
+        $fallbackId = Category::where('is_system', true)
+            ->where('label', Category::FALLBACK_LABEL)
+            ->value('id');
 
-        $category->delete();
+        DB::transaction(function () use ($category, $fallbackId) {
+            $category->tasks()->update(['category_id' => $fallbackId]);
+            $category->delete();
+        });
+
         return response()->json(null, 204);
     }
 }

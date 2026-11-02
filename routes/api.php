@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ObjectiveController;
@@ -19,6 +20,16 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['jwt.auth'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+
+        // Conta: o que pede a senha atual tem limite próprio, contra adivinhação
+        // da senha a partir de uma sessão roubada
+        Route::get('/account/export', [AccountController::class, 'export']);
+        Route::middleware('throttle:account')->group(function () {
+            Route::patch('/account', [AccountController::class, 'update']);
+            Route::put('/account/password', [AccountController::class, 'updatePassword']);
+            Route::delete('/account', [AccountController::class, 'destroy']);
+        });
 
         // Tasks
         Route::get('/tasks', [TaskController::class, 'index']);

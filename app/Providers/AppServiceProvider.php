@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
         // em todas as rotas, e aí cadastro e login gastariam a mesma cota
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by('login|'.self::clientIp($request)));
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by('register|'.self::clientIp($request)));
+        RateLimiter::for('account', fn (Request $request) => Limit::perMinute(5)->by('account|'.$request->user()?->id));
     }
 
     /**

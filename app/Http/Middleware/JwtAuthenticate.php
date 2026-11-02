@@ -26,6 +26,12 @@ class JwtAuthenticate
             }
 
             $user = User::findOrFail($payload->id);
+
+            // Token emitido antes de "sair de todos os dispositivos" ou da troca de senha
+            if ((int) ($payload->ver ?? -1) !== $user->token_version) {
+                return $this->unauthenticated();
+            }
+
             auth()->setUser($user);
             // Disponível para o logout revogar este token
             $request->attributes->set('jwt_payload', $payload);
