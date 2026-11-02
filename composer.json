@@ -9,7 +9,6 @@
         "php": "^8.4.1",
         "firebase/php-jwt": "^7.0",
         "laravel/framework": "^13.0",
-        "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {

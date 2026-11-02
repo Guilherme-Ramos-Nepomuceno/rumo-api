@@ -4,7 +4,7 @@ Este módulo contém os controladores responsáveis pela interface de comunicaç
 
 ## Autenticação
 
-Gerenciamento de tokens via Laravel Sanctum com expiração forçada de 24 horas.
+JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastro têm rate limit por IP.
 
 ### Endpoints
 - `POST /auth/register`: Criação de novo usuário.
