@@ -13,6 +13,25 @@ abstract class TestCase extends BaseTestCase
      */
     protected const TEST_JWT_SECRET = 'segredo-apenas-para-testes-0123456789abcdef0123456789abcdef';
 
+    /**
+     * Trava de segurança: os traits (RefreshDatabase) só rodam com SQLite em
+     * memória. Se a configuração apontar para outro banco (ex.: o PostgreSQL
+     * do docker-compose), o teste para aqui, antes de apagar qualquer dado.
+     */
+    protected function setUpTraits()
+    {
+        $default = config('database.default');
+        $database = config("database.connections.{$default}.database");
+
+        if ($default !== 'sqlite' || $database !== ':memory:') {
+            throw new \RuntimeException(
+                "Testes recusados: banco '{$default}' ({$database}). Eles só rodam em SQLite em memória, para não apagar o banco de desenvolvimento."
+            );
+        }
+
+        return parent::setUpTraits();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

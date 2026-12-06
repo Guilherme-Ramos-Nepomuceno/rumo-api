@@ -22,15 +22,10 @@ class SubtaskController extends Controller
     {
         Gate::authorize('update', $subtask->task);
 
-        $data = $request->validate([
-            'elapsed_time_increment' => 'nullable|integer'
-        ]);
+        // O tempo da etapa vem do cronômetro da tarefa (TaskProgressService::settleStepTimes),
+        // não de um número mandado pelo navegador: o front mandava 0 e a etapa ficava sem tempo.
+        $task = $this->progressService->tickSubtask($subtask);
 
-        $task = $this->progressService->tickSubtask(
-            $subtask, 
-            $data['elapsed_time_increment'] ?? 0
-        );
-
-        return new TaskResource($task->load('subtasks'));
+        return new TaskResource($task->load(['category', 'subtasks']));
     }
 }

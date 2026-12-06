@@ -60,32 +60,24 @@ class StatsTimezoneTest extends TestCase
             ->assertJsonPath('data.0.date', '2026-03-09');
     }
 
-    public function test_performance_usa_o_dia_e_o_mes_do_usuario(): void
+    public function test_revisao_do_mes_usa_o_dia_e_o_mes_do_usuario(): void
     {
         // 02:00 UTC de 01/04 = 23:00 de 31/03 em São Paulo: pertence a março
         $this->concluida('2026-04-01 02:00:00');
 
         $this->actingAsJwt($this->user)
             ->withHeader('X-Timezone', 'America/Sao_Paulo')
-            ->getJson('/api/v1/stats/performance?month=2026-03')
+            ->getJson('/api/v1/stats/review?period=month&month=2026-03')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.date', '2026-03-31');
+            ->assertJsonPath('period', ['start' => '2026-03-01', 'end' => '2026-03-31'])
+            ->assertJsonPath('summary.total_completed', 1)
+            ->assertJsonPath('summary.tasks.0.completed_at', '2026-03-31');
         $this->actingAsJwt($this->user)
             ->withHeader('X-Timezone', 'America/Sao_Paulo')
-            ->getJson('/api/v1/stats/performance?month=2026-04')
-            ->assertJsonCount(0, 'data');
-    }
-
-    public function test_performance_aplica_o_filtro_de_categoria(): void
-    {
-        $minha = Category::factory()->for($this->user)->create();
-        $this->concluida('2026-03-10 12:00:00', ['category_id' => $minha->id]);
-        $this->concluida('2026-03-11 12:00:00');
-
-        $this->actingAsJwt($this->user)
-            ->getJson("/api/v1/stats/performance?month=2026-03&category_id={$minha->id}")
-            ->assertJsonCount(1, 'data');
+            ->getJson('/api/v1/stats/review?period=month&month=2026-04')
+            ->assertJsonPath('summary.total_completed', 0)
+            // Abril compara com março
+            ->assertJsonPath('previous.total_completed', 1);
     }
 
     public function test_filtro_por_categoria_nao_usa_categoria_de_outro_usuario(): void
@@ -107,7 +99,7 @@ class StatsTimezoneTest extends TestCase
 
         $this->actingAsJwt($this->user)
             ->withHeader('X-Timezone', 'America/Sao_Paulo')
-            ->getJson('/api/v1/stats/weekly-review?week=2026-W11')
+            ->getJson('/api/v1/stats/review?period=week&week=2026-W11')
             ->assertOk()
             ->assertJsonPath('summary.total_completed', 1)
             ->assertJsonPath('summary.tasks.0.completed_at', '2026-03-15');
@@ -136,6 +128,7 @@ class StatsTimezoneTest extends TestCase
             ->assertJsonCount(20, 'data')
             ->assertJsonPath('stats.total', 25)
             ->assertJsonPath('stats.total_time_seconds', 1500)
-            ->assertJsonPath('stats.avg_satisfaction', 4);
+            // Sem satisfação média (ADR-019)
+            ->assertJsonMissingPath('stats.avg_satisfaction');
     }
 }

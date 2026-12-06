@@ -44,7 +44,6 @@ class TaskFactory extends Factory
             'progress' => 100,
             'completed_at' => now(),
             'actual_difficulty' => 'easy',
-            'actual_satisfaction' => 4,
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
 use App\Http\Resources\CategoryResource;
+use App\Models\Subtask;
 use App\Models\Task;
 use App\Services\TaskProgressService;
 use App\Services\KanbanSortService;
@@ -40,7 +41,8 @@ class TaskController extends Controller
             ->orderBy('order')
             ->get();
 
-        $categories = $user->categories()->get();
+        // Inclui as do sistema: há tarefas nelas, e sem isso o app mostra o id cru.
+        $categories = \App\Models\Category::visibleTo($user)->get();
         $activityCount = $user->tasks()->where('status', 'completed')->count();
 
         return response()->json([
@@ -56,10 +58,27 @@ class TaskController extends Controller
             'start_date' => 'nullable|date_format:Y-m-d',
             'end_date'   => 'nullable|date_format:Y-m-d',
             'page'       => 'nullable|integer|min:1',
+            // Busca e filtros da Agenda (PRD-002, seção 6): valem para a página e para os totais
+            'q'           => 'nullable|string|max:100',
+            'category_id' => 'nullable|string|max:255',
+            'quadrant'    => ['nullable', Rule::in(\App\Models\Category::QUADRANTS)],
         ]);
 
         $query = $request->user()->tasks()
             ->where('status', 'completed');
+
+        if (!empty($validated['q'])) {
+            $term = '%'.mb_strtolower(trim($validated['q'])).'%';
+            $query->where(fn ($q) => $q->whereRaw('LOWER(title) LIKE ?', [$term])->orWhereRaw('LOWER(description) LIKE ?', [$term]));
+        }
+
+        if (!empty($validated['category_id'])) {
+            $query->where('category_id', \App\Models\Category::resolveId($validated['category_id']));
+        }
+
+        if (!empty($validated['quadrant'])) {
+            $query->whereIn('category_id', \App\Models\Category::select('id')->where('quadrant', $validated['quadrant']));
+        }
 
         // Dias inteiros no fuso do usuário: o end_date inclui o próprio dia
         $tz = $this->userTimezone($request);
@@ -75,9 +94,6 @@ class TaskController extends Controller
         $stats = [
             'total' => (clone $query)->count(),
             'total_time_seconds' => (int) (clone $query)->sum('elapsed_time'),
-            'avg_satisfaction' => ($avg = (clone $query)->whereNotNull('actual_satisfaction')->avg('actual_satisfaction')) !== null
-                ? round((float) $avg, 2)
-                : null,
         ];
 
         return TaskResource::collection($query->with(['category'])->latest('completed_at')->paginate(20))
@@ -92,22 +108,36 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'nullable|in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string',
+            'habit_id' => ['nullable', 'uuid', $this->habitoProprio($request)],
             'start_date' => 'required|date',
             'end_date' => 'required|date',
             'start_time' => 'nullable|string',
             'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
-            'expected_difficulty' => 'nullable|string',
-            'expected_satisfaction' => 'nullable|integer',
+            // Sem notas esperadas (PRD-004, fase 1): só a avaliação do que aconteceu
             'is_periodic' => 'boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
+            // Dias de uma tarefa semanal, de 0 (domingo) a 6 (sábado)
+            'periodic_weekdays' => 'nullable|array|max:7',
+            'periodic_weekdays.*' => 'integer|between:0,6|distinct',
+            'tracks_time' => 'nullable|boolean',
+            // Sem quantidade na tarefa (PRD-004, fase 5): contar é do contador ou do hábito
+            // Comentário de quem concluiu (PRD-001, fase 4)
+            'comments' => 'nullable|string|max:2000',
+            // Sem campos por área (PRD-004, fase 6): entregável, destinatário, matéria
+            // e exercício não são mais aceitos; o que já foi gravado fica no banco
+            // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
             'subtasks.*.title' => 'required|string',
             'subtasks.*.estimated_time' => 'required|integer',
+            'subtasks.*.done_criteria' => 'nullable|string|max:500',
+            'subtasks.*.optimistic_time' => 'nullable|integer|min:1',
+            'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
         ]);
 
         $data['category_id']   = \App\Models\Category::resolveId($data['category_id'] ?? null);
+        $data['tracks_time']   = $data['tracks_time'] ?? true;
         $data['estimated_time'] = $data['estimated_time'] ?? 0;
         $data['elapsed_time']   = 0;
 
@@ -141,9 +171,11 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string', // Flexível
+            'habit_id' => ['nullable', 'uuid', $this->habitoProprio($request)],
             'progress' => 'integer|min:0|max:100',
-            'actual_difficulty' => 'nullable|string',
-            'actual_satisfaction' => 'nullable|integer',
+            // Só a dificuldade (ADR-019): a satisfação não é mais aceita
+            'actual_difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
+            'rating_source' => 'nullable|in:asked,default',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date',
             'start_time' => 'nullable|string',
@@ -154,21 +186,48 @@ class TaskController extends Controller
             'is_periodic' => 'nullable|boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
+            // Dias de uma tarefa semanal, de 0 (domingo) a 6 (sábado)
+            'periodic_weekdays' => 'nullable|array|max:7',
+            'periodic_weekdays.*' => 'integer|between:0,6|distinct',
             'current_subtask_index' => 'nullable|integer',
+            'tracks_time' => 'nullable|boolean',
+            // Comentário de quem concluiu (PRD-001, fase 4)
+            'comments' => 'nullable|string|max:2000',
+            // Sem campos por área (PRD-004, fase 6): entregável, destinatário, matéria
+            // e exercício não são mais aceitos; o que já foi gravado fica no banco
+            // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
             'subtasks.*.id' => 'nullable|uuid',
             'subtasks.*.title' => 'required|string',
             'subtasks.*.estimated_time' => 'required|integer',
+            'subtasks.*.done_criteria' => 'nullable|string|max:500',
+            'subtasks.*.optimistic_time' => 'nullable|integer|min:1',
+            'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
             'subtasks.*.completed' => 'boolean',
+            // Etapa que a pessoa disse não ter feito ao concluir (PRD-001, fase 4)
+            'subtasks.*.skipped' => 'boolean',
+            // Dificuldade sentida na etapa, opcional (ADR-019)
+            'subtasks.*.difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
         ]);
 
         if (array_key_exists('category_id', $data)) {
-            $data['category_id'] = \App\Models\Category::resolveId($data['category_id']);
+            $resolvedCategoryId = \App\Models\Category::resolveId($data['category_id']);
+            // Nunca apaga uma categoria existente se o front enviou vazio/legado inválido por perda de referência
+            if ($resolvedCategoryId === null && $task->category_id !== null) {
+                unset($data['category_id']);
+            } else {
+                $data['category_id'] = $resolvedCategoryId;
+            }
         }
 
-        return DB::transaction(function () use ($task, $data) {
+        // O dia da semana da próxima ocorrência é o do fuso da pessoa
+        $tz = $this->userTimezone($request);
+
+        return DB::transaction(function () use ($task, $data, $tz) {
             // Status antes da edição: a recorrência só dispara na transição para completed
             $wasCompleted = $task->status === 'completed';
+            // Etapas abertas antes da edição: a que for fechada agora ganha o tempo dela
+            $openSteps = $task->subtasks()->where('completed', false)->pluck('id')->all();
 
             $taskData = collect($data)->except('subtasks')->toArray();
 
@@ -191,6 +250,15 @@ class TaskController extends Controller
                 $taskData['completed_at'] = now();
             }
 
+            // Em andamento com cronômetro precisa de início: sem ele, o front contaria
+            // do zero a cada recarga. Quem não mandou o início começa agora.
+            $status = $taskData['status'] ?? $task->status;
+            $tracksTime = $taskData['tracks_time'] ?? $task->tracks_time;
+            $startedAt = array_key_exists('active_started_at', $taskData) ? $taskData['active_started_at'] : $task->active_started_at;
+            if ($status === 'in-progress' && $tracksTime !== false && empty($startedAt)) {
+                $taskData['active_started_at'] = now();
+            }
+
             $task->update($taskData);
 
             if (isset($data['subtasks'])) {
@@ -199,19 +267,28 @@ class TaskController extends Controller
                 // Remover subtasks que não estão no payload
                 $task->subtasks()->whereNotIn('id', $incomingIds)->delete();
 
+                $existingIds = $task->subtasks()->pluck('id')->all();
+
                 foreach ($data['subtasks'] as $index => $subtaskData) {
                     // Limpar dados de subtask para evitar conflitos de massa
-                    $subDataClean = collect($subtaskData)->except(['task_id', 'created_at', 'updated_at'])->toArray();
+                    $subDataClean = collect($subtaskData)->except(['id', 'task_id', 'created_at', 'updated_at'])->toArray();
+                    $attributes = array_merge($subDataClean, ['order' => $index]);
+                    $id = $subtaskData['id'] ?? null;
 
-                    if (isset($subtaskData['id'])) {
-                        $task->subtasks()->where('id', $subtaskData['id'])->update(
-                            array_merge($subDataClean, ['order' => $index])
-                        );
-                    } else {
-                        $task->subtasks()->create(
-                            array_merge($subDataClean, ['order' => $index])
-                        );
+                    if ($id && in_array($id, $existingIds, true)) {
+                        $task->subtasks()->where('id', $id)->update($attributes);
+                        continue;
                     }
+
+                    // Etapa nova. O front manda um id gerado no navegador (ação otimista):
+                    // ele não existe aqui, então é criação, e não um UPDATE que não acha
+                    // nada (a etapa sumia no refresh). O id é mantido se estiver livre,
+                    // para um reenvio não duplicar a etapa.
+                    $subtask = $task->subtasks()->make($attributes);
+                    if ($id && ! Subtask::whereKey($id)->exists()) {
+                        $subtask->id = $id;
+                    }
+                    $subtask->save();
                 }
                 
                 // Recalcular progresso
@@ -220,12 +297,13 @@ class TaskController extends Controller
 
             // Se o status mudou para completed, disparar lógica de conclusão e recorrência
             if ($task->status === 'completed') {
-                $task->subtasks()->where('completed', false)->update([
-                    'completed' => true,
-                    'completed_at' => now()
-                ]);
+                $this->closeSubtasks($task);
+            }
+            $this->progressService->settleStepTimes($task, $openSteps);
+
+            if ($task->status === 'completed') {
                 if (! $wasCompleted) {
-                    $this->recurrenceService->handleRecurrence($task);
+                    $this->recurrenceService->handleRecurrence($task, $tz);
                 }
             }
 
@@ -238,8 +316,12 @@ class TaskController extends Controller
         Gate::authorize('update', $task);
 
         $data = $request->validate([
-            'actual_difficulty' => 'required|string',
-            'actual_satisfaction' => 'required|integer',
+            // Avaliação opcional (PRD-001): concluir sem avaliar grava nulo. Só a dificuldade (ADR-019)
+            'actual_difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
+            'rating_source' => 'nullable|in:asked,default',
+            // Etapas não feitas (PRD-001, fase 4): ficam como não feitas
+            'skipped_subtasks' => 'nullable|array',
+            'skipped_subtasks.*' => 'uuid',
         ]);
 
         // Idempotente: concluir de novo uma tarefa já concluída não altera nada
@@ -248,24 +330,46 @@ class TaskController extends Controller
             return new TaskResource($task->load(['category', 'subtasks']));
         }
 
-        return DB::transaction(function () use ($task, $data) {
+        $tz = $this->userTimezone($request);
+
+        return DB::transaction(function () use ($task, $data, $tz) {
+            $skipped = $data['skipped_subtasks'] ?? [];
+            unset($data['skipped_subtasks']);
+            $openSteps = $task->subtasks()->where('completed', false)->pluck('id')->all();
+
+            if ($skipped !== []) {
+                $task->subtasks()->whereIn('id', $skipped)->update(['completed' => false, 'completed_at' => null, 'skipped' => true]);
+            }
+
             $task->update(array_merge($data, [
                 'status' => 'completed',
                 'progress' => 100,
                 'completed_at' => now(),
             ]));
 
-            // Marcar subtasks restantes como completas
-            $task->subtasks()->where('completed', false)->update([
-                'completed' => true,
-                'completed_at' => now()
-            ]);
+            $this->closeSubtasks($task);
+            $this->progressService->settleStepTimes($task, $openSteps);
 
             // Trata recorrência
-            $this->recurrenceService->handleRecurrence($task);
+            $this->recurrenceService->handleRecurrence($task, $tz);
 
             return new TaskResource($task->load(['category', 'subtasks']));
         });
+    }
+
+    /**
+     * Ao concluir, as etapas que faltavam contam como feitas, menos as que a
+     * pessoa marcou como não feitas. Feita sem data (veio marcada do front)
+     * ganha a data da conclusão.
+     */
+    private function closeSubtasks(Task $task): void
+    {
+        $task->subtasks()->where('completed', false)->where('skipped', false)->update([
+            'completed' => true,
+            'completed_at' => now(),
+        ]);
+        $task->subtasks()->where('completed', true)->whereNull('completed_at')->update(['completed_at' => now()]);
+        $task->subtasks()->where('completed', true)->where('skipped', true)->update(['skipped' => false]);
     }
 
     public function reorder(Request $request)
@@ -297,5 +401,15 @@ class TaskController extends Controller
     {
         $request->user()->tasks()->delete();
         return response()->json(['message' => 'All tasks cleared successfully'], 200);
+    }
+
+    /**
+     * Só dá para vincular a tarefa a um hábito do próprio usuário, e que não foi excluído.
+     */
+    private function habitoProprio(Request $request)
+    {
+        return Rule::exists('habits', 'id')
+            ->where('user_id', $request->user()->id)
+            ->whereNull('deleted_at');
     }
 }

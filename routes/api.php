@@ -3,10 +3,21 @@
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\CounterController;
+use App\Http\Controllers\Api\V1\EnergyController;
+use App\Http\Controllers\Api\V1\FocusAreaController;
+use App\Http\Controllers\Api\V1\HabitCheckinController;
+use App\Http\Controllers\Api\V1\HabitController;
+use App\Http\Controllers\Api\V1\LlmSettingsController;
 use App\Http\Controllers\Api\V1\ObjectiveController;
+use App\Http\Controllers\Api\V1\PublicShareController;
+use App\Http\Controllers\Api\V1\RatingController;
+use App\Http\Controllers\Api\V1\ShareLinkController;
 use App\Http\Controllers\Api\V1\SubtaskController;
+use App\Http\Controllers\Api\V1\TaskBreakdownController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\StatsController;
+use App\Http\Controllers\Api\V1\StreakController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -15,6 +26,12 @@ Route::prefix('v1')->group(function () {
     // (limitadores definidos no AppServiceProvider)
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+    // Link público de compartilhamento (ADR-012): sem login, o token é a chave.
+    // Limite por IP contra quem tenta adivinhar tokens
+    Route::get('/public/shares/{token}', [PublicShareController::class, 'show'])
+        ->where('token', '[0-9a-f]{32}')
+        ->middleware('throttle:public-share');
 
     // Protected Routes
     Route::middleware(['jwt.auth'])->group(function () {
@@ -45,9 +62,10 @@ Route::prefix('v1')->group(function () {
         
         // Stats
         Route::get('/stats/activity', [StatsController::class, 'activity']);
-        Route::get('/stats/performance', [StatsController::class, 'performance']);
         Route::get('/stats/estimation-patterns', [StatsController::class, 'estimationPatterns']);
-        Route::get('/stats/weekly-review', [StatsController::class, 'weeklyReview']);
+        // Revisão da semana ou do mês, com o que era a Performance (PRD-004, fase 2)
+        Route::get('/stats/review', [StatsController::class, 'review']);
+        Route::get('/stats/streak', [StreakController::class, 'show']);
 
         // Subtasks
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
@@ -61,6 +79,45 @@ Route::prefix('v1')->group(function () {
         Route::get('/categories', [CategoryController::class, 'index']);
         Route::post('/categories', [CategoryController::class, 'store']);
         Route::patch('/categories/{category}', [CategoryController::class, 'update']);
+        Route::post('/categories/{category}/merge', [CategoryController::class, 'merge']);
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
+
+        // Hábitos sem funil (PRD-004, fase 4): ativo ou pausado, e o check-in do dia
+        Route::apiResource('habits', HabitController::class);
+        Route::get('/habits/{habit}/checkins', [HabitCheckinController::class, 'index']);
+        Route::post('/habits/{habit}/checkins', [HabitCheckinController::class, 'store']);
+
+        // Energia do dia: uma pergunta, três respostas (PRD-004, fase 3)
+        Route::get('/energy', [EnergyController::class, 'index']);
+        Route::put('/energy', [EnergyController::class, 'update']);
+
+        // Decomposição de tarefa (fase 4)
+        Route::post('/tasks/breakdown', TaskBreakdownController::class);
+
+        // Chave e modelo do LLM, escolhidos pela própria pessoa
+        Route::get('/settings/llm', [LlmSettingsController::class, 'show']);
+        Route::put('/settings/llm', [LlmSettingsController::class, 'update']);
+
+        // Avaliação ao concluir: quais notas a pessoa dá (PRD-002 fase 2; PRD-004 fase 1)
+        Route::get('/settings/rating', [RatingController::class, 'preference']);
+        Route::put('/settings/rating', [RatingController::class, 'updatePreference']);
+        Route::get('/settings/streak', [StreakController::class, 'settings']);
+        Route::put('/settings/streak', [StreakController::class, 'updateSettings']);
+
+        // Áreas de foco (ADR-009, PRD-001 fase 3)
+        Route::get('/focus-areas', [FocusAreaController::class, 'show']);
+        Route::put('/focus-areas', [FocusAreaController::class, 'update']);
+
+        // Contadores no Início: água, leitura e personalizados (ADR-013)
+        Route::get('/counters', [CounterController::class, 'index']);
+        Route::post('/counters', [CounterController::class, 'store']);
+        Route::patch('/counters/{counter}', [CounterController::class, 'update']);
+        Route::delete('/counters/{counter}', [CounterController::class, 'destroy']);
+        Route::post('/counters/{counter}/entries', [CounterController::class, 'addEntry']);
+
+        // Links públicos da própria pessoa (ADR-012, PRD-001 fase 6)
+        Route::get('/share-links', [ShareLinkController::class, 'show']);
+        Route::post('/share-links', [ShareLinkController::class, 'store']);
+        Route::delete('/share-links/{shareLink}', [ShareLinkController::class, 'destroy']);
     });
 });

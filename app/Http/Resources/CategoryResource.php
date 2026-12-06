@@ -20,6 +20,11 @@ class CategoryResource extends JsonResource
             'icon' => $this->icon,
             'color' => $this->color,
             'is_system' => $this->is_system,
+            'is_recovery' => $this->is_recovery,
+            'quadrant' => $this->quadrant,
+            // Arquivada some dos seletores, mas o nome continua no histórico (PRD-002, fase 3)
+            'archived' => $this->archived_at !== null,
+            'tasks_count' => (int) ($this->tasks_count ?? 0),
         ];
     }
 }

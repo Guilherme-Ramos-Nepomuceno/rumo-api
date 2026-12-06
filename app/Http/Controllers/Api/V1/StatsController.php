@@ -4,21 +4,16 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\Counter;
+use App\Models\CounterEntry;
+use App\Models\HabitCheckin;
+use App\Models\Objective;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class StatsController extends Controller
 {
-    // Reusable CASE WHEN for difficulty conversion (very-easy→1, easy→2, ..., very-hard→5)
-    private const DIFFICULTY_CASE_WHEN = "(CASE
-        WHEN %s = 'very-easy' THEN 1
-        WHEN %s = 'easy' THEN 2
-        WHEN %s = 'medium' THEN 3
-        WHEN %s = 'hard' THEN 4
-        WHEN %s = 'very-hard' THEN 5
-        ELSE NULL END)";
-
     public function activity(Request $request)
     {
         $user = $request->user();
@@ -60,137 +55,151 @@ class StatsController extends Controller
         return response()->json(['data' => $activities]);
     }
 
-    public function performance(Request $request)
+    /**
+     * Revisão da semana ou do mês (PRD-004, fase 2): o que a Revisão e a antiga
+     * Performance mostravam, num período só, no fuso da pessoa. Traz as tarefas
+     * concluídas com a estimativa e as notas do que aconteceu, para o front
+     * calcular "Seus tempos" e "Como foi", e o total de cada contador ligado.
+     */
+    public function review(Request $request)
     {
         $user = $request->user();
         if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
 
         $validated = $request->validate([
-            'month'       => 'nullable|date_format:Y-m',
-            'category_id' => 'nullable|string|max:255',
+            'period' => 'nullable|in:week,month',
+            'week'   => 'nullable|string|regex:/^\d{4}-W\d{1,2}$/',
+            'month'  => 'nullable|date_format:Y-m',
         ]);
 
         $tz = $this->userTimezone($request);
-        $month = $validated['month'] ?? now($tz)->format('Y-m');
+        $kind = $validated['period'] ?? 'week';
 
-        $startOfMonth = Carbon::parse($month . '-01', $tz)->startOfMonth()->utc();
-        $endOfMonth = Carbon::parse($month . '-01', $tz)->endOfMonth()->utc();
-
-        $difficultyCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty', 'expected_difficulty');
-        $actualDifficultyCase = sprintf(self::DIFFICULTY_CASE_WHEN, 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty', 'actual_difficulty');
-
-        $query = $user->tasks()
-            ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startOfMonth, $endOfMonth]);
-
-        if ($categoryId = Category::resolveId($validated['category_id'] ?? null)) {
-            $query->where('category_id', $categoryId);
+        if ($kind === 'month') {
+            $key = $validated['month'] ?? now($tz)->format('Y-m');
+            $start = Carbon::parse($key . '-01', $tz)->startOfMonth();
+            $end = $start->copy()->endOfMonth();
+            $prevStart = $start->copy()->subMonthNoOverflow()->startOfMonth();
+            $prevEnd = $prevStart->copy()->endOfMonth();
+        } else {
+            // Semana ISO ("o" é o ano ISO: 31/12 pode ser da W01 do ano seguinte)
+            $key = $validated['week'] ?? now($tz)->format('o-\WW');
+            [$year, $weekNum] = explode('-W', $key);
+            $start = Carbon::now($tz)->setISODate((int) $year, (int) $weekNum)->startOfDay();
+            $end = $start->copy()->addDays(6)->endOfDay();
+            $prevStart = $start->copy()->subWeek();
+            $prevEnd = $end->copy()->subWeek();
         }
 
-        $performance = $query
-            ->select(
-                'id',
-                'title',
-                'completed_at',
-                'category_id',
-                'elapsed_time',
-                'is_periodic',
-                DB::raw("{$difficultyCase} as expected_difficulty_num"),
-                DB::raw("{$actualDifficultyCase} as actual_difficulty_num"),
-                'expected_satisfaction',
-                'actual_satisfaction'
-            )
-            ->orderBy('completed_at')
-            ->get();
-
         return response()->json([
-            'data' => $performance->map(function ($item) use ($tz) {
-                return [
-                    'id' => $item->id,
-                    'title' => $item->title,
-                    'date' => $item->completed_at->copy()->setTimezone($tz)->toDateString(),
-                    'category' => $item->category_id ?? 'others',
-                    'expected_difficulty' => $item->expected_difficulty_num !== null ? (float)$item->expected_difficulty_num : null,
-                    'actual_difficulty' => $item->actual_difficulty_num !== null ? (float)$item->actual_difficulty_num : null,
-                    'expected_satisfaction' => $item->expected_satisfaction !== null ? (float)$item->expected_satisfaction : null,
-                    'actual_satisfaction' => $item->actual_satisfaction !== null ? (float)$item->actual_satisfaction : null,
-                    'elapsed_time' => $item->elapsed_time,
-                    'is_periodic'  => (bool) $item->is_periodic,
-                ];
-            })
+            'period_kind' => $kind,
+            'key'         => $key,
+            'period'      => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
+            'summary'     => $this->reviewSummary($user, $start, $end, $tz, true),
+            'previous'    => $this->reviewSummary($user, $prevStart, $prevEnd, $tz, false),
+            'counters'    => $this->counterTotals($user, $start, $end),
         ]);
     }
 
-    public function weeklyReview(Request $request)
+    /** Números de um período; com detalhes, também as tarefas, as categorias e o objetivo que mais avançou. */
+    private function reviewSummary($user, Carbon $start, Carbon $end, string $tz, bool $details): array
     {
-        $user = $request->user();
-        if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
+        $tasks = $user->tasks()
+            ->where('status', 'completed')
+            ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
+            ->select('id', 'title', 'category_id', 'elapsed_time', 'estimated_time', 'tracks_time',
+                     'actual_difficulty', 'completed_at')
+            ->orderBy('completed_at')
+            ->get();
 
-        $validated = $request->validate([
-            'week' => 'nullable|string|regex:/^\d{4}-W\d{1,2}$/',
-        ]);
+        $count = $tasks->count();
+        // Sem satisfação (ADR-019)
+        $summary = [
+            'total_completed'    => $count,
+            'total_time_seconds' => (int) $tasks->sum('elapsed_time'),
+            'habits_completed'   => HabitCheckin::whereIn('habit_id', $user->habits()->select('id'))
+                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+                ->whereIn('version', HabitCheckin::DONE_VERSIONS)
+                ->count(),
+            // Energia do dia (PRD-004, fase 3): quantos dias a pessoa disse ter pouca
+            'low_energy_days'    => $user->energyLevels()
+                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+                ->where('level', 'low')
+                ->count(),
+        ];
 
-        // Semana ISO no fuso do usuário ("o" é o ano ISO: 31/12 pode ser da W01 do ano seguinte)
-        $tz = $this->userTimezone($request);
-        $weekStr = $validated['week'] ?? now($tz)->format('o-\WW');
-        [$year, $weekNum] = explode('-W', $weekStr);
-        $monday = Carbon::now($tz)->setISODate((int)$year, (int)$weekNum)->startOfDay();
-        $sunday = $monday->copy()->addDays(6)->endOfDay();
+        if (!$details) {
+            return $summary;
+        }
 
-        $prevMonday = $monday->copy()->subWeek();
-        $prevSunday = $sunday->copy()->subWeek();
+        $topObjective = null;
+        if ($count > 0) {
+            $bestRow = DB::table('objective_task')
+                ->select('objective_id', DB::raw('COUNT(*) as completed_count'))
+                ->whereIn('task_id', $tasks->pluck('id'))
+                ->groupBy('objective_id')
+                ->orderByDesc('completed_count')
+                ->first();
 
-        $buildSummary = function ($start, $end) use ($user, $tz) {
-            $tasks = $user->tasks()
-                ->where('status', 'completed')
-                ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
-                ->select('id', 'title', 'category_id', 'elapsed_time', 'estimated_time',
-                         'expected_difficulty', 'actual_difficulty', 'actual_satisfaction',
-                         'completed_at')
-                ->get();
-
-            $count = $tasks->count();
-            $totalTime = $tasks->sum('elapsed_time');
-            $avgSatisfaction = $count > 0 ? round($tasks->whereNotNull('actual_satisfaction')->avg('actual_satisfaction'), 2) : null;
-
-            $byCategory = [];
-            foreach ($tasks as $t) {
-                $catId = $t->category_id ?? 'others';
-                if (!isset($byCategory[$catId])) $byCategory[$catId] = ['count' => 0, 'time' => 0];
-                $byCategory[$catId]['count']++;
-                $byCategory[$catId]['time'] += $t->elapsed_time;
+            $obj = $bestRow ? Objective::where('user_id', $user->id)->find($bestRow->objective_id) : null;
+            if ($obj) {
+                $topObjective = ['id' => $obj->id, 'title' => $obj->title, 'completed_count' => (int) $bestRow->completed_count];
             }
+        }
+
+        $byCategory = [];
+        foreach ($tasks as $t) {
+            $catId = $t->category_id ?? 'others';
+            $byCategory[$catId] ??= ['count' => 0, 'time' => 0];
+            $byCategory[$catId]['count']++;
+            $byCategory[$catId]['time'] += $t->elapsed_time;
+        }
+
+        return $summary + [
+            'top_objective' => $topObjective,
+            'by_category'   => $byCategory,
+            'tasks'         => $tasks->map(fn ($t) => [
+                'id'                  => $t->id,
+                'title'               => $t->title,
+                'category_id'         => $t->category_id,
+                'elapsed_time'        => (int) $t->elapsed_time,
+                // Sem tempo (ADR-010), a estimativa não vale para "Seus tempos"
+                'estimated_time'      => $t->tracks_time === false ? null : $t->estimated_time,
+                'actual_difficulty'   => $t->actual_difficulty,
+                'completed_at'        => $t->completed_at?->copy()->setTimezone($tz)->toDateString(),
+            ])->values(),
+        ];
+    }
+
+    /** Total de cada contador ligado no período, na unidade base (ADR-013), e em quantos dias bateu a meta. */
+    private function counterTotals($user, Carbon $start, Carbon $end): array
+    {
+        $counters = Counter::where('user_id', $user->id)->where('enabled', true)->orderBy('position')->get();
+        if ($counters->isEmpty()) {
+            return [];
+        }
+
+        $byDay = CounterEntry::whereIn('counter_id', $counters->pluck('id'))
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->select('counter_id', 'date', DB::raw('SUM(amount) as total'))
+            ->groupBy('counter_id', 'date')
+            ->get()
+            ->groupBy('counter_id');
+
+        return $counters->map(function (Counter $c) use ($byDay) {
+            $days = $byDay->get($c->id, collect());
 
             return [
-                'total_completed'        => $count,
-                'total_time_seconds'     => (int) $totalTime,
-                'avg_satisfaction'       => $avgSatisfaction,
-                'by_category'           => $byCategory,
-                'tasks'                 => $tasks->map(fn ($t) => [
-                    'id'               => $t->id,
-                    'title'            => $t->title,
-                    'category_id'      => $t->category_id,
-                    'elapsed_time'     => $t->elapsed_time,
-                    'estimated_time'   => $t->estimated_time,
-                    'actual_satisfaction' => $t->actual_satisfaction,
-                    'completed_at'     => $t->completed_at?->copy()->setTimezone($tz)->toDateString(),
-                ])->values(),
+                'id'         => $c->id,
+                'kind'       => $c->kind,
+                'label'      => $c->label,
+                'measure'    => $c->measure,
+                'unit_label' => $c->unit_label,
+                'daily_goal' => $c->daily_goal,
+                'total'      => max(0, (int) $days->sum('total')),
+                'goal_days'  => $c->daily_goal ? $days->filter(fn ($d) => (int) $d->total >= $c->daily_goal)->count() : null,
             ];
-        };
-
-        $current  = $buildSummary($monday, $sunday);
-        $previous = $buildSummary($prevMonday, $prevSunday);
-
-        return response()->json([
-            'week'    => $weekStr,
-            'period'  => ['start' => $monday->toDateString(), 'end' => $sunday->toDateString()],
-            'summary' => $current,
-            'vs_last_week' => [
-                'total_completed'    => $previous['total_completed'],
-                'total_time_seconds' => $previous['total_time_seconds'],
-                'avg_satisfaction'   => $previous['avg_satisfaction'],
-            ],
-        ]);
+        })->values()->all();
     }
 
     public function estimationPatterns(Request $request)
@@ -200,7 +209,6 @@ class StatsController extends Controller
 
         $validated = $request->validate([
             'category_id'        => 'nullable|string|max:255',
-            'expected_difficulty' => 'nullable|in:very-easy,easy,medium,hard,very-hard',
         ]);
 
         $query = $user->tasks()
@@ -212,10 +220,6 @@ class StatsController extends Controller
         if (!empty($validated['category_id'])) {
             $resolvedId = Category::resolveId($validated['category_id']);
             if ($resolvedId) $query->where('category_id', $resolvedId);
-        }
-
-        if (!empty($validated['expected_difficulty'])) {
-            $query->where('expected_difficulty', $validated['expected_difficulty']);
         }
 
         $tasks = $query->select('estimated_time', 'elapsed_time')->get();

@@ -166,14 +166,19 @@ class TaskRecurrenceServiceTest extends TestCase
         $this->assertNull($next->completed_at);
     }
 
-    public function test_tarefa_original_nao_e_alterada(): void
+    public function test_tarefa_original_so_ganha_a_serie(): void
     {
         $task = $this->periodicTask(1, 'days');
         $antes = $task->fresh()->getAttributes();
 
-        $this->service->handleRecurrence($task);
+        $next = $this->service->handleRecurrence($task);
 
-        $this->assertEquals($antes, $task->fresh()->getAttributes());
+        // A primeira ocorrência vira a série (PRD-002, seção 5); nada mais muda nela
+        $depois = $task->fresh()->getAttributes();
+        $this->assertSame($task->id, $depois['series_id']);
+        $this->assertSame($task->id, $next->series_id);
+        unset($antes['series_id'], $depois['series_id'], $antes['updated_at'], $depois['updated_at']);
+        $this->assertEquals($antes, $depois);
     }
 
     public function test_clone_nao_herda_avaliacao_nem_cronometro_da_ocorrencia_concluida(): void
@@ -188,9 +193,9 @@ class TaskRecurrenceServiceTest extends TestCase
 
         $next = $this->service->handleRecurrence($task)->fresh();
 
-        // Expectativas são do planejamento da tarefa e continuam sendo copiadas.
-        $this->assertSame('hard', $next->expected_difficulty);
-        $this->assertSame(5, (int) $next->expected_satisfaction);
+        // Sem notas esperadas (PRD-004, fase 1): a da série antiga não passa adiante.
+        $this->assertNull($next->expected_difficulty);
+        $this->assertNull($next->expected_satisfaction);
 
         $this->assertNull($next->actual_difficulty);
         $this->assertNull($next->actual_satisfaction);
@@ -236,5 +241,53 @@ class TaskRecurrenceServiceTest extends TestCase
 
         $this->assertCount(0, $next->fresh()->subtasks);
         $this->assertDatabaseCount('subtasks', 0);
+    }
+
+    // ---------------------------------------------------------------------
+    // Semanal em dias escolhidos (ex.: segunda e domingo)
+    // ---------------------------------------------------------------------
+
+    public function test_proximo_dia_escolhido_na_mesma_semana_ou_na_seguinte(): void
+    {
+        // Segunda (1) e domingo (0): de domingo vai a segunda; de segunda, ao domingo seguinte
+        $this->assertSame(1, TaskRecurrenceService::daysToNextWeekly(0, [1, 0], 1));
+        $this->assertSame(6, TaskRecurrenceService::daysToNextWeekly(1, [1, 0], 1));
+        // Segunda, quarta e sexta: de quarta vai a sexta; de sexta, à segunda
+        $this->assertSame(2, TaskRecurrenceService::daysToNextWeekly(3, [1, 3, 5], 1));
+        $this->assertSame(3, TaskRecurrenceService::daysToNextWeekly(5, [1, 3, 5], 1));
+        // A cada 2 semanas: depois do último dia da semana, pula uma
+        $this->assertSame(10, TaskRecurrenceService::daysToNextWeekly(5, [1, 5], 2));
+        $this->assertSame(4, TaskRecurrenceService::daysToNextWeekly(1, [1, 5], 2));
+        // Sem dias escolhidos, o mesmo dia N semanas depois
+        $this->assertSame(7, TaskRecurrenceService::daysToNextWeekly(4, [], 1));
+        $this->assertSame(14, TaskRecurrenceService::daysToNextWeekly(4, [], 2));
+    }
+
+    public function test_semanal_em_dias_escolhidos_vai_ao_proximo_dia_no_fuso_da_pessoa(): void
+    {
+        // Prazo segunda, 30/11, à meia-noite em São Paulo (03:00 UTC)
+        $task = $this->periodicTask(1, 'weeks', [
+            'start_date' => '2026-11-30 03:00:00',
+            'end_date' => '2026-11-30 03:00:00',
+            'periodic_weekdays' => [0, 1],
+        ]);
+
+        $next = $this->service->handleRecurrence($task, 'America/Sao_Paulo');
+        $this->assertSame('2026-12-06 03:00:00', $next->end_date->format('Y-m-d H:i:s'));
+        $this->assertSame([0, 1], $next->periodic_weekdays);
+
+        $after = $this->service->handleRecurrence($next->fresh(), 'America/Sao_Paulo');
+        $this->assertSame('2026-12-07 03:00:00', $after->end_date->format('Y-m-d H:i:s'));
+    }
+
+    public function test_dias_da_semana_so_valem_na_recorrencia_semanal(): void
+    {
+        $diaria = $this->periodicTask(1, 'days', ['periodic_weekdays' => [1, 3]]);
+        $semanal = $this->periodicTask(1, 'weeks', ['periodic_weekdays' => [5, 1, 5]]);
+        $vazia = $this->periodicTask(1, 'weeks', ['periodic_weekdays' => []]);
+
+        $this->assertNull($diaria->fresh()->periodic_weekdays);
+        $this->assertSame([1, 5], $semanal->fresh()->periodic_weekdays);
+        $this->assertNull($vazia->fresh()->periodic_weekdays);
     }
 }

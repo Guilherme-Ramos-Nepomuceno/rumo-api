@@ -94,6 +94,11 @@ class AccountController extends Controller
                     ...$o->only(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'progress', 'created_at']),
                     'task_ids' => $o->tasks->pluck('id'),
                 ]),
+            // Contadores do Início (ADR-013), com cada registro
+            'counters' => $user->counters()
+                ->with('entries:id,counter_id,date,amount,created_at')
+                ->orderBy('position')
+                ->get(['id', 'kind', 'label', 'measure', 'unit_label', 'step', 'daily_goal', 'enabled', 'created_at']),
         ];
 
         $filename = 'rumo-meus-dados-'.now()->format('Y-m-d').'.json';

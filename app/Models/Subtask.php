@@ -18,14 +18,26 @@ class Subtask extends Model
         'completed',
         'order',
         'completed_at',
+        'done_criteria',
+        'optimistic_time',
+        'pessimistic_time',
+        'sets',
+        'reps',
+        'load',
+        'skipped',
+        // Dificuldade sentida na etapa, opcional (ADR-019)
+        'difficulty',
     ];
 
     protected $casts = [
         'completed' => 'boolean',
+        'skipped' => 'boolean',
         'completed_at' => 'datetime',
         'estimated_time' => 'integer',
         'elapsed_time' => 'integer',
         'order' => 'integer',
+        'optimistic_time' => 'integer',
+        'pessimistic_time' => 'integer',
     ];
 
     public function task()

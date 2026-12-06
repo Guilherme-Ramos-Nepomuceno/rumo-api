@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Counter;
+use App\Models\CounterEntry;
 use App\Models\Objective;
 use App\Models\Subtask;
 use App\Models\Task;
@@ -194,6 +196,8 @@ class AccountTest extends TestCase
         $objetivo = Objective::factory()->for($this->user)->create(['title' => 'Meu objetivo']);
         $objetivo->tasks()->attach($tarefa->id);
         Task::factory()->for(User::factory())->create(['title' => 'Tarefa de outra pessoa']);
+        $agua = Counter::create(['user_id' => $this->user->id, 'kind' => 'water', 'label' => 'Água', 'measure' => 'ml', 'step' => 500, 'daily_goal' => 4000]);
+        CounterEntry::create(['counter_id' => $agua->id, 'date' => '2026-11-26', 'amount' => 500]);
 
         $response = $this->actingAsJwt($this->user)->getJson('/api/v1/account/export')
             ->assertOk()
@@ -204,6 +208,8 @@ class AccountTest extends TestCase
             ->assertJsonPath('tasks.0.subtasks.0.title', 'Etapa 1')
             ->assertJsonPath('objectives.0.title', 'Meu objetivo')
             ->assertJsonPath('objectives.0.task_ids.0', $tarefa->id)
+            ->assertJsonPath('counters.0.label', 'Água')
+            ->assertJsonPath('counters.0.entries.0.amount', 500)
             ->assertJsonCount(1, 'tasks');
 
         $this->assertStringNotContainsString('password', $response->getContent());

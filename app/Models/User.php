@@ -21,6 +21,7 @@ class User extends Authenticatable
     // Igual ao default do banco, para valer já no model recém-criado
     protected $attributes = [
         'token_version' => 0,
+        'rate_difficulty' => true,
     ];
 
     /**
@@ -34,6 +35,9 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'token_version' => 'integer',
+            'focus_areas' => 'array',
+            'onboarded_at' => 'datetime',
+            'rate_difficulty' => 'boolean',
         ];
     }
 
@@ -58,5 +62,20 @@ class User extends Authenticatable
     public function objectives()
     {
         return $this->hasMany(Objective::class);
+    }
+
+    public function counters()
+    {
+        return $this->hasMany(Counter::class);
+    }
+
+    public function habits()
+    {
+        return $this->hasMany(Habit::class);
+    }
+
+    public function energyLevels()
+    {
+        return $this->hasMany(EnergyLevel::class);
     }
 }

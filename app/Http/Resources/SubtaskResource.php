@@ -20,7 +20,12 @@ class SubtaskResource extends JsonResource
             'estimated_time' => $this->estimated_time,
             'elapsed_time' => $this->elapsed_time,
             'completed' => $this->completed,
+            'skipped' => (bool) $this->skipped,
+            'difficulty' => $this->difficulty,
             'order' => $this->order,
+            'sets' => $this->sets,
+            'reps' => $this->reps,
+            'load' => $this->load,
         ];
     }
 }

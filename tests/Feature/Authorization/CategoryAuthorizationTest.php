@@ -43,6 +43,16 @@ class CategoryAuthorizationTest extends TestCase
         $this->assertFalse($ids->contains($this->alheia->id));
     }
 
+    public function test_carga_das_tarefas_traz_as_categorias_do_sistema(): void
+    {
+        $ids = collect($this->actingAsJwt($this->eu)->getJson('/api/v1/tasks')->assertOk()->json('categories'))
+            ->pluck('id');
+
+        $this->assertTrue($ids->contains($this->minha->id));
+        $this->assertTrue($ids->contains($this->sistema->id));
+        $this->assertFalse($ids->contains($this->alheia->id));
+    }
+
     public function test_dono_edita_a_propria_categoria(): void
     {
         $this->actingAsJwt($this->eu)
