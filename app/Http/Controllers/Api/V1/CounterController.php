@@ -168,7 +168,7 @@ class CounterController extends Controller
         return Counter::where('user_id', $user->id)->orderBy('position')->orderBy('created_at')->get();
     }
 
-    /** @return Collection<string, Collection> por contador: [{date, total}] */
+    /** @return Collection<int|string, Collection<int, array{date: string, total: int}>> por contador: [{date, total}] */
     private function dailyTotals(array $ids, string $from, string $to)
     {
         if ($ids === []) {
@@ -185,7 +185,7 @@ class CounterController extends Controller
             ->groupBy('counter_id')
             ->map(fn ($rows) => $rows->map(fn ($r) => [
                 'date' => substr((string) $r->date, 0, 10),
-                'total' => (int) $r->total,
+                'total' => (int) $r->getAttribute('total'),
             ])->values());
     }
 

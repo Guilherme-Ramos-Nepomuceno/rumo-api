@@ -273,7 +273,7 @@ final class DemoBuilder
         $days = [];
         $last = strlen($pattern) - 1;
         foreach (str_split($pattern) as $i => $char) {
-            if ($char !== '.' && $char !== '') {
+            if ($char !== '.') {
                 $days[$last - $i] = $char;
             }
         }

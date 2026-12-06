@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HabitCheckin extends Model
 {
@@ -30,7 +31,8 @@ class HabitCheckin extends Model
         'elapsed_seconds' => 'integer',
     ];
 
-    public function habit()
+    /** @return BelongsTo<Habit, $this> */
+    public function habit(): BelongsTo
     {
         return $this->belongsTo(Habit::class);
     }

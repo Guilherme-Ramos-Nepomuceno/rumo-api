@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Um registro num contador (ADR-013). Negativo desfaz. */
 class CounterEntry extends Model
@@ -15,7 +16,8 @@ class CounterEntry extends Model
     // date fica como string Y-m-d: é o dia da pessoa, sem fuso
     protected $casts = ['amount' => 'integer'];
 
-    public function counter()
+    /** @return BelongsTo<Counter, $this> */
+    public function counter(): BelongsTo
     {
         return $this->belongsTo(Counter::class);
     }

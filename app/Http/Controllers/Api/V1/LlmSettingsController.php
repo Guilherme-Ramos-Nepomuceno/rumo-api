@@ -71,7 +71,7 @@ class LlmSettingsController extends Controller
 
     private function format(string $userId, ?LlmSetting $setting): array
     {
-        $provider = $setting?->provider ?? 'anthropic';
+        $provider = $setting->provider ?? 'anthropic';
 
         return [
             'provider' => $provider,

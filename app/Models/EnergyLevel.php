@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A energia do dia (PRD-004, fase 3): uma resposta, pouca, normal ou boa.
@@ -20,7 +21,8 @@ class EnergyLevel extends Model
     // date fica como string Y-m-d: é o dia do usuário, sem fuso
     protected $hidden = ['user_id'];
 
-    public function user()
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }

@@ -106,9 +106,9 @@ class ObjectiveController extends Controller
             'target_date' => $o->target_date?->toDateString(),
             'status' => $o->status,
             'progress' => $o->progress,
-            'task_ids' => $o->tasks?->pluck('id') ?? [],
-            'task_count' => $o->tasks?->count() ?? 0,
-            'completed_task_count' => $o->tasks?->where('status', 'completed')->count() ?? 0,
+            'task_ids' => $o->tasks->pluck('id'),
+            'task_count' => $o->tasks->count(),
+            'completed_task_count' => $o->tasks->where('status', 'completed')->count(),
             'created_at' => $o->created_at->toIso8601String(),
         ];
     }

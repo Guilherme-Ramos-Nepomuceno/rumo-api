@@ -8,9 +8,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * @property list<string>|null $focus_areas áreas escolhidas, na ordem (ADR-009)
+ */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -49,32 +53,38 @@ class User extends Authenticatable
         $this->increment('token_version');
     }
 
-    public function tasks()
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
     }
 
-    public function categories()
+    /** @return HasMany<Category, $this> */
+    public function categories(): HasMany
     {
         return $this->hasMany(Category::class);
     }
 
-    public function objectives()
+    /** @return HasMany<Objective, $this> */
+    public function objectives(): HasMany
     {
         return $this->hasMany(Objective::class);
     }
 
-    public function counters()
+    /** @return HasMany<Counter, $this> */
+    public function counters(): HasMany
     {
         return $this->hasMany(Counter::class);
     }
 
-    public function habits()
+    /** @return HasMany<Habit, $this> */
+    public function habits(): HasMany
     {
         return $this->hasMany(Habit::class);
     }
 
-    public function energyLevels()
+    /** @return HasMany<EnergyLevel, $this> */
+    public function energyLevels(): HasMany
     {
         return $this->hasMany(EnergyLevel::class);
     }

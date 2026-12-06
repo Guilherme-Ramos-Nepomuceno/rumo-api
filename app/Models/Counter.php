@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Contador no Início (ADR-013): água, leitura ou um que a pessoa criou. Sem
@@ -28,12 +30,14 @@ class Counter extends Model
 
     protected $hidden = ['user_id'];
 
-    public function user()
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function entries()
+    /** @return HasMany<CounterEntry, $this> */
+    public function entries(): HasMany
     {
         return $this->hasMany(CounterEntry::class);
     }
