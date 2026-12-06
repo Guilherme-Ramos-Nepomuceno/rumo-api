@@ -4,14 +4,18 @@ namespace App\Llm;
 
 use Illuminate\Support\Facades\Http;
 
+/**
+ * A chave vai no cabeçalho x-goog-api-key, nunca na URL: a URL aparece em
+ * mensagens de erro e em logs (ADR-022).
+ */
 class GeminiClient implements LlmClient
 {
     public function breakdown(string $apiKey, string $model, array $context): array
     {
         $baseUrl = rtrim((string) config('rumo.llm.providers.gemini.base_url'), '/');
-        $url = "{$baseUrl}/models/{$model}:generateContent?key=".urlencode($apiKey);
+        $url = "{$baseUrl}/models/".rawurlencode($model).':generateContent';
 
-        $response = Http::withHeaders(['content-type' => 'application/json'])
+        $response = Http::withHeaders(['content-type' => 'application/json', 'x-goog-api-key' => $apiKey])
             ->timeout((int) config('rumo.llm.timeout_seconds'))
             ->post($url, [
                 'systemInstruction' => [
@@ -56,8 +60,9 @@ class GeminiClient implements LlmClient
     {
         $modelsUrl = (string) config('rumo.llm.providers.gemini.models_url');
 
-        $response = Http::timeout((int) config('rumo.llm.timeout_seconds'))
-            ->get($modelsUrl, ['key' => $apiKey])
+        $response = Http::withHeaders(['x-goog-api-key' => $apiKey])
+            ->timeout((int) config('rumo.llm.timeout_seconds'))
+            ->get($modelsUrl)
             ->throw();
 
         return collect($response->json('models', []))

@@ -3,6 +3,7 @@
 namespace App\Tasks;
 
 use App\Llm\BreakdownClient;
+use App\Llm\LlmFailure;
 use App\Models\Category;
 use App\Models\LlmSetting;
 use App\Models\LlmUsage;
@@ -70,7 +71,7 @@ class BreakdownService
                     ]);
                 } catch (\Throwable $e) {
                     // Falha do provedor (chave inválida, tempo esgotado, resposta fora do formato): cai nos templates
-                    Log::info('breakdown fallback', ['user' => $user->id, 'error' => $e->getMessage()]);
+                    Log::info('breakdown fallback', ['user' => $user->id] + LlmFailure::logContext($e));
                 }
             }
         }

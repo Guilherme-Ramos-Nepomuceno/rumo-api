@@ -3,16 +3,76 @@
 namespace Tests\Feature;
 
 use App\Llm\BreakdownClient;
+use App\Llm\ProviderModels;
 use App\Models\LlmSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class LlmProvidersTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * ADR-022: a chave da pessoa nunca vai na URL do Gemini. A URL aparece em
+     * mensagens de erro (o cURL a põe inteira no erro de rede) e, por elas, no log.
+     */
+    public function test_chave_do_gemini_vai_no_cabecalho_e_nunca_na_url(): void
+    {
+        Http::fake(fn (Request $request) => str_ends_with($request->url(), ':generateContent')
+            ? Http::response(['candidates' => [['content' => ['parts' => [['functionCall' => [
+                'name' => BreakdownClient::TOOL_NAME,
+                'args' => ['items' => [['title' => 'Abrir', 'done_criteria' => 'Aberto', 'minutes_optimistic' => 1, 'minutes_likely' => 2, 'minutes_pessimistic' => 3]]],
+            ]]]]]]], 200)
+            : Http::response(['models' => []], 200));
+
+        $client = app(BreakdownClient::class);
+        $client->breakdown('gem-secreta', 'gemini-2.5-flash', ['title' => 'Tarefa'], 'gemini');
+        $client->listModels('gem-secreta', 'gemini');
+
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'gem-secreta'));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/models/gemini-2.5-flash:generateContent')
+            && $request->hasHeader('x-goog-api-key', 'gem-secreta'));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1beta/models')
+            && $request->hasHeader('x-goog-api-key', 'gem-secreta'));
+    }
+
+    /**
+     * ADR-022: falha do provedor vai para o log só com o tipo do erro e o status,
+     * nunca com a mensagem, que pode trazer a URL e a chave.
+     */
+    public function test_falha_do_provedor_vai_para_o_log_sem_a_mensagem(): void
+    {
+        Cache::flush();
+        $user = User::factory()->create();
+        LlmSetting::create([
+            'user_id' => $user->id,
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+            'api_key_encrypted' => Crypt::encryptString('gem-secreta'),
+        ]);
+        Log::spy();
+        Http::fake(['*' => Http::failedConnection('cURL error 28: timed out for https://exemplo.com/models?key=gem-secreta')]);
+
+        app(ProviderModels::class)->refresh((string) $user->id, 'gemini', 'gem-secreta');
+        $this->actingAsJwt($user)
+            ->postJson('/api/v1/tasks/breakdown', ['title' => 'Estudar'])
+            ->assertOk()
+            ->assertJsonPath('source', 'template');
+
+        foreach (['llm models fallback', 'breakdown fallback'] as $mensagem) {
+            Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context) => $message === $mensagem
+                && $context['error'] === ConnectionException::class
+                && !str_contains((string) json_encode($context), 'gem-secreta'))->once();
+        }
+    }
 
     public function test_gemini_and_openai_clients_parse_structured_breakdown(): void
     {

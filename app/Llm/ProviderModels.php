@@ -43,7 +43,7 @@ class ProviderModels
                 return $models;
             }
         } catch (\Throwable $e) {
-            Log::info('llm models fallback', ['provider' => $provider, 'error' => $e->getMessage()]);
+            Log::info('llm models fallback', ['provider' => $provider] + LlmFailure::logContext($e));
         }
 
         return $this->forUser($userId, $provider);
