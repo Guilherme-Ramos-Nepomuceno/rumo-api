@@ -7,15 +7,34 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Os jobs só leem o código: o token do CI não escreve no repositório, nem num
+# PR vindo de fork.
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Testes
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Histórico inteiro para comparar os commits do PR com a base.
+          fetch-depth: 0
+
+      # ADR-021 (no rumo, docs/adr): formato, tamanho e corpo dos commits do PR.
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 22
+      - name: Commits do PR
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-commits.mjs origin/${{ github.base_ref }}
 
       - name: PHP 8.5 (mesma versão da imagem de produção)
         uses: shivammathur/setup-php@v2
@@ -36,8 +55,6 @@ jobs:
   docker:
     name: Build da imagem
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
 
     steps:
       - uses: actions/checkout@v4
