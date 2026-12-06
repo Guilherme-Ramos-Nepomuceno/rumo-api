@@ -7,6 +7,7 @@
 ## Como conferir
 
 - [ ] `docker exec rumo-api-app-1 php artisan test`
+- [ ] `docker exec rumo-api-app-1 composer check:debt`
 - [ ] Migration nova: `migrate --force` no banco local, e ela roda do zero (`MigrationsTest`)
 
 ## Antes de pedir revisão

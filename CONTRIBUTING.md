@@ -23,8 +23,13 @@ git config rebase.autoSquash true
 - A suíte roda em SQLite em memória, dentro do container: `docker exec rumo-api-app-1 php artisan test`.
 - Migration nova ou rota mudada: rode também `docker exec rumo-api-app-1 php artisan migrate --force` e `optimize:clear`, para o banco local refletir a mudança.
 
+## Débito técnico
+
+O CI barra o PR com formatação fora do Pint, erro do Larastan (nível 5) ou marcador TODO/FIXME no código ([ADR-023](https://github.com/Guilherme-Ramos-Nepomuceno/Rumo/blob/main/docs/adr/023-debito-tecnico-no-ci.md)). Antes do commit: `docker exec rumo-api-app-1 composer check:debt`. Para formatar: `docker exec -u root rumo-api-app-1 ./vendor/bin/pint` (como root porque a pasta montada é do root).
+
 ## Checar à mão
 
 ```sh
 node scripts/check-commits.mjs            # commits de origin/main..HEAD
+docker exec rumo-api-app-1 composer check:debt   # Pint, Larastan e marcadores
 ```

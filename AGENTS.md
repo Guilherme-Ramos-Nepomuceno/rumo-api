@@ -22,3 +22,5 @@ Este repositório é público. Teste, factory, seeder e comentário usam só dad
 ## Testes
 
 A suíte roda no container, em SQLite em memória: `docker exec rumo-api-app-1 php artisan test`. Ela não toca no PostgreSQL local; migration nova pede `php artisan migrate --force` e `optimize:clear` no container.
+
+Antes do commit, rode também `docker exec rumo-api-app-1 composer check:debt` (Pint, Larastan nível 5 e marcadores TODO/FIXME, ADR-023). O Pint formata com `docker exec -u root rumo-api-app-1 ./vendor/bin/pint`.

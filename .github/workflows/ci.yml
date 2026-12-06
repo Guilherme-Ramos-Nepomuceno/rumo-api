@@ -46,6 +46,11 @@ jobs:
       - name: Dependências
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # ADR-023 (no rumo, docs/adr): Pint, Larastan nível 5 e nenhum marcador
+      # TODO/FIXME. Formatação fora do padrão ou erro novo de tipo barra o PR.
+      - name: Débito técnico
+        run: composer check:debt
+
       - name: PHPUnit
         env:
           # Chave descartável só para a suíte (o .env não é versionado)
