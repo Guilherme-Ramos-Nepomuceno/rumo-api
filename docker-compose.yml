@@ -27,6 +27,11 @@ services:
       QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
       CACHE_STORE: '${CACHE_STORE:-database}'
       SESSION_DRIVER: '${SESSION_DRIVER:-database}'
+      # E-mail (ADR-020): no Docker local, tudo vai para o Mailpit, nunca para
+      # uma caixa de verdade. Fixo de propósito: o .env não troca isto aqui.
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: '1025'
     volumes:
       - app-storage:/var/www/html/storage
     networks:
@@ -34,6 +39,8 @@ services:
     depends_on:
       pgsql:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   # ── PostgreSQL ─────────────────────────────────────────────────────────────
   pgsql:
@@ -56,6 +63,16 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # ── Mailpit: caixa de e-mail falsa do ambiente local (ADR-020) ───────────────
+  # Tudo o que a API envia aparece em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '${FORWARD_MAILPIT_UI_PORT:-8025}:8025'
+    networks:
+      - backend
 
 networks:
   backend:

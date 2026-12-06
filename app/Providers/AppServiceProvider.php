@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Email\EmailGateway;
+use App\Email\LaravelMailGateway;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,7 +16,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Porta de e-mail (ADR-020): por enquanto, o Mail do Laravel com o mailer
+        // de MAIL_MAILER (Mailpit no local, log no Render). Um provedor que o
+        // Laravel não conheça entra aqui, com outro adaptador.
+        $this->app->singleton(EmailGateway::class, fn () => new LaravelMailGateway());
     }
 
     /**
