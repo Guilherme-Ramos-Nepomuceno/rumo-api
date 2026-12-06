@@ -18,19 +18,84 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 O coração do sistema. As tarefas são sincronizadas em background pelo frontend.
 
 ### Regras de Negócio
-- Uma tarefa só pode ser movida para `completed` através do endpoint `/complete`, que exige dados de satisfação e dificuldade.
+- A avaliação ao concluir é opcional (PRD-001) e só tem a dificuldade (ADR-019): `actual_difficulty` pode ir nulo, tanto no `PUT /tasks/{uuid}` quanto no `/complete`. `actual_satisfaction` não é mais aceito nem devolvido; a coluna fica no banco, sem leitura. `rating_source` diz de onde veio a nota: `asked` (a pessoa marcou) ou nulo (sem nota). `default` só existe em registros antigos: a nota lembrada saiu (ADR-016).
+- Cada etapa pode ter a dificuldade sentida (`subtasks.*.difficulty`, mesma escala da tarefa, opcional), enviada na lista de etapas do `PUT /tasks/{uuid}` (ADR-019). Sem a chave, a nota já gravada fica. A próxima ocorrência de uma tarefa periódica não herda a nota das etapas.
 - Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
+- `PUT /tasks/{uuid}` com `subtasks`: a lista é a inteira. A que saiu é apagada; `id` que existe na tarefa é atualizado; `id` que não existe nela (o front gera no navegador) ou sem `id` é **criado**. O `id` enviado é mantido se estiver livre, para um reenvio não duplicar.
+- Em andamento com cronômetro sempre tem `active_started_at`: se a tarefa passa para `in-progress` sem ele, a API grava agora.
 - **Limpeza em Massa (`DELETE /api/v1/tasks`):** Remove de forma irreversível e em cascata todas as tarefas e sub-tarefas associadas à conta do usuário autenticado no banco de dados.
 
 ### Exemplos de Chamada
 ```bash
 # Completar uma tarefa
 POST /api/v1/tasks/{uuid}/complete
-Payload: { "actual_difficulty": "medium", "actual_satisfaction": 5 }
+Payload: { "actual_difficulty": "medium", "rating_source": "asked" }
 
 # Limpar todas as tarefas do usuário autenticado
 DELETE /api/v1/tasks
 ```
+
+---
+
+## Áreas de foco (ADR-009, ADR-016)
+
+- Catálogo em `config/focus_areas.php` (categorias, categorias do sistema, contadores e padrões de cada área); regras em `App\FocusAreas\FocusAreaCatalog`. A área é só o pacote inicial: não esconde telas nem acrescenta campos (PRD-004, fase 6). "Criar hábitos" e "Largar um hábito" viraram `habits` (migração `junta_areas_de_habito`).
+- `GET /focus-areas`: `{ areas, active, onboarded, catalog }`. `areas` vazia vale Geral.
+- `PUT /focus-areas` (`{ "areas": ["health", "work"], "skip_categories": ["Sono"] }`): grava a lista inteira, na ordem. Área nova cria as categorias e os contadores que faltam (comparando sem acento nem maiúsculas); área removida desliga o contador que nenhuma outra área usa. A primeira escolha marca `onboarded_at`. Devolve também `created_categories`.
+- `Category::visibleTo`: "Outros" sempre; as demais categorias do sistema só com a área delas, com Geral ou quando a pessoa tem tarefa nelas.
+- Os campos por área (`deliverable`, `recipient_name`, `recipient_email`, `tags`; nas subtarefas `sets`, `reps`, `load`) não são mais aceitos na criação nem na edição. O que já foi gravado continua no `TaskResource` e no link público até a fase 8 do PRD-004; a edição sem eles não apaga nada (`FocusAreaTest`).
+
+---
+
+## Hábitos (ADR-011, ADR-016)
+
+- O hábito nasce ativo e pode ser pausado: `paused` (booleano) no `POST`/`PUT` vira `paused_at`, e retomar limpa. Não há estágios, vagas, questionário nem graduação, e o hábito não vira tarefa: o check-in é o registro. A coluna `stage` e as tabelas do funil ficam no banco até a fase 8.
+- Campos: `tracks_time`, `quantity_unit`, `weekly_target`, as versões `min_version`, `std_version` e `full_version`, `if_then_plan` e `environment_cue`.
+- `POST /habits/{id}/checkins`: aceita `min`, `std`, `full` e `skip` (com `quantity` ou tempo, conforme o tipo). Um registro por dia (`updateOrCreate` pela data). Sem nota: `actual_satisfaction` e `rating_source` são ignorados (ADR-019).
+- `HabitCheckin::DONE_VERSIONS` (`min`, `std`, `full`): o que conta como dia feito.
+
+---
+
+## Energia do dia (ADR-016)
+
+- `GET /energy?from=AAAA-MM-DD&to=AAAA-MM-DD`: os dias respondidos, `{ date, level }`.
+- `PUT /energy` (`{ "level": "low" | "normal" | "good", "date"? }`): uma resposta por dia no fuso da pessoa; responder de novo troca. Substitui os check-ins de físico e mental e a Estamina.
+
+---
+
+## Etapa não feita (PRD-001, fase 4)
+
+- `subtasks.skipped`: a pessoa disse, ao concluir, que não fez a etapa (ex.: um exercício do treino).
+- `PUT /tasks/{uuid}` com `status: completed` aceita `subtasks.*.skipped`; `POST /tasks/{uuid}/complete` aceita `skipped_subtasks` (lista de ids, só da própria tarefa).
+- Ao concluir, as etapas que faltavam viram feitas, menos as não feitas. Feita sem data ganha a data da conclusão. A próxima ocorrência periódica começa sem etapa feita nem não feita.
+- Compartilhar é só no front: o texto não passa pela API.
+
+---
+
+## Registro com ou sem tempo (ADR-010, ADR-016)
+
+- `tracks_time` (padrão `true`) nas tarefas; `tracks_time` e `quantity_unit` nos hábitos; `quantity` no check-in.
+- A tarefa não aceita mais quantidade: contar é do contador (ADR-013) ou do check-in do hábito. `quantity_target`, `quantity_unit` e `quantity_done` da tarefa antiga continuam no `TaskResource`, só para leitura, e a próxima ocorrência dela é uma tarefa comum. `POST /tasks/{uuid}/increment`, `GET /stats/quantities` e `/settings/tracking` saíram.
+
+---
+
+## Avaliação ao concluir
+
+Só a dificuldade real, opcional (ADR-016, ADR-019): as esperadas, a preferência "a cada 3", a nota lembrada e a satisfação saíram.
+
+- `GET /settings/rating`: `{ rate_difficulty }`. `PUT /settings/rating` com `rate_difficulty` (obrigatório); vem ligada por padrão (PRD-002, fase 2). Desligar não apaga nota nenhuma. `rate_satisfaction` não é mais aceito.
+- `GET /stats/review?period=week|month` (com `week=AAAA-Www` ou `month=AAAA-MM`): os números do período e do anterior, as tarefas concluídas com estimativa, tempo e notas reais, o total de cada contador e os dias de pouca energia. A Revisão calcula as seções no front.
+
+---
+
+## Link público de compartilhamento (ADR-012)
+
+Um link só de leitura para uma tarefa, um treino ou um hábito. Um link ativo por item; criar de novo troca o endereço.
+
+- `GET /share-links?kind=task|habit&target_id=<uuid>`: `{ link }` ativo do item, ou `{ link: null }`. `habit` é o resumo do dia de um hábito.
+- `POST /share-links` (`kind`, `target_id`, `includes` com `time`, `rating`, `comments`, `expires_in_days` 1, 7, 30 ou nulo): cria o link e apaga o anterior do mesmo item. Guarda o fuso do `X-Timezone`, que decide o "hoje" da página pública.
+- `DELETE /share-links/{uuid}`: desativa (apaga a linha).
+- `GET /public/shares/{token}` (**sem login**, 30 por minuto por IP): `{ kind, today, expires_at, task }` ou `{ kind, today, expires_at, habit, checkins }`. Só os campos do texto da fase 4; tempo, avaliação (a dificuldade da tarefa e a de cada etapa) e comentário (`tasks.comments`, gravado ao concluir) só se marcados. Nunca ids, categoria, e-mails, gatilhos ou notas. Link vencido, desativado, de item apagado ou inexistente: 404 igual para todos.
 
 ---
 
@@ -41,8 +106,27 @@ Permite organizar as tarefas por etiquetas coloridas.
 ### Regras de Negócio
 - Categorias com `is_system = true` não podem ser deletadas.
 - Usuários podem criar categorias personalizadas que serão mescladas na listagem geral.
+- Categoria arquivada (`archived_at`) continua na listagem com `archived: true`: o front a tira dos seletores, mas o histórico segue mostrando o nome. Água e Leitura foram arquivadas na migração da fase 3 do PRD-002, porque viraram contadores (ADR-013).
 
 ---
+
+## Sequência (PRD-002, seção 5)
+
+- `GET/PUT /settings/streak` (`{ "streak_days": "weekdays" | "mon_sat" | "all" }`): dias que contam na sequência do Início. Sem escolha, vale o padrão das áreas de foco: `weekdays` para quem escolheu só Trabalho, `all` para os demais (`App\Streak\StreakDays`).
+- `GET /stats/streak`: `streak_days`, `days` (dias no fuso da pessoa com ao menos uma conclusão de tarefa ou hábito feito, até 400 dias atrás) e `recurring` (para cada tarefa periódica ativa, as ocorrências da série com `due` e `completed_at`, da mais recente para a mais antiga). A regra da sequência fica no front (`lib/streak.ts`).
+- Tarefa semanal pode ter `periodic_weekdays` (lista de 0 = domingo a 6 = sábado, ex.: `[0, 1]` para domingo e segunda). A próxima ocorrência vai ao próximo dia escolhido no fuso do `X-Timezone`; vazio repete no mesmo dia da semana. Fora da semanal, o campo é ignorado (fica `null`).
+- As ocorrências de uma tarefa periódica levam o mesmo `series_id` (o id da primeira), gravado pelo `TaskRecurrenceService` ao gerar a próxima. A migração reconstruiu a série das ocorrências antigas por pessoa, título e intervalo.
+
+---
+
+## E-mail (ADR-020)
+
+Não há rota de e-mail: quem envia é o código da API, pela porta `App\Email\EmailGateway`.
+
+- Monte um `OutgoingEmail` (destinatário, assunto, modelo em `resources/views/emails`, dados e tipo) e chame `send()`. Nunca use `Mail::` fora de `App\Email`.
+- O adaptador de hoje (`LaravelMailGateway`) usa o mailer de `MAIL_MAILER`: Mailpit no Docker local (http://localhost:8025), `log` no Render.
+- Nos testes, troque a porta por `RecordingEmailGateway` e confira `sent('tipo')`.
+- `php artisan rumo:email-teste {para}` manda um e-mail de teste.
 
 ## Security Middleware
 

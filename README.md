@@ -20,6 +20,34 @@ docker compose up -d --build
 
 O container da API roda PHP-FPM e nginx juntos — a mesma imagem usada no Render. Ao subir, ele roda as migrations e cria as categorias do sistema. O `docker-compose.override.yml` (local, fora do Git) pode trocar o build para o stage `development`, com xdebug e o código montado por volume.
 
+### E-mail no local (Mailpit)
+
+O `docker compose` sobe também o Mailpit, uma caixa de e-mail falsa: tudo o que a API envia aparece em **http://localhost:8025** e nada chega a uma caixa de verdade. Para conferir o envio:
+
+```bash
+docker exec rumo-api-app-1 php artisan rumo:email-teste voce@exemplo.com
+```
+
+O código envia sempre pela porta `App\Email\EmailGateway` (ADR-020 no repositório do front). Trocar o Mailpit por um provedor de verdade é trocar a configuração, sem mexer em quem envia.
+
+### Pessoas de demonstração
+
+```bash
+docker exec rumo-api-app-1 php artisan db:seed --class=DemoSeeder
+```
+
+Cria uma pessoa com a área Geral e uma por área de foco, todas com a senha `Rumo@Demo2026`. Os dados ficam relativos ao dia de hoje: rodar de novo apaga e recria só essas pessoas. Não roda sozinho no start do container e, em produção, pede confirmação.
+
+| E-mail | Área | O que tem |
+|--------|------|-----------|
+| `geral@rumo.test` | Geral | Tudo: Kanban, objetivos, três contadores, hábitos, energia e seis semanas de histórico |
+| `saude@rumo.test` | Saúde | Treinos com etapas, água no Início, alongamento como hábito, energia |
+| `trabalho@rumo.test` | Trabalho | Kanban cheio (em andamento, pausada, atrasadas), três objetivos, seis semanas avaliadas |
+| `estudo@rumo.test` | Estudo | Categorias por matéria, leitura em páginas no contador, flashcards como hábito |
+| `habitos@rumo.test` | Hábitos | Hábitos de construir ativos e pausados, energia |
+
+O código fica em `database/seeders/DemoSeeder.php` e `database/seeders/Demo/` (um arquivo por área). Ao mudar uma tela, ajuste o perfil da área para ela continuar com dados.
+
 ---
 
 ## Diagrama de Arquitetura
@@ -65,6 +93,8 @@ graph TD
 | `FRONT_PROXY_SECRET` | Segredo compartilhado com o front (`API_PROXY_SECRET` lá). Só com ele o header `X-Rumo-Client-Ip` é aceito como IP do usuário no rate limit | S em produção | - |
 | `TRUSTED_PROXIES` | Proxies confiáveis para o `X-Forwarded-For`. No Render use `*`; deixe vazio sem um proxy na frente | N | - |
 | `APP_USER_TIMEZONE` | Fuso padrão para agrupar datas por dia quando o front não manda `X-Timezone` (o front manda o fuso do navegador). As datas ficam em UTC no banco | N | `America/Sao_Paulo` |
+| `MAIL_MAILER` | Por onde o e-mail sai (ADR-020). No `docker compose` local é sempre `smtp` para o Mailpit. No Render, enquanto não há provedor, `log`: o e-mail vai para o log e não chega a ninguém. Com domínio próprio, `resend` mais `RESEND_API_KEY` | N | `log` |
+| `MAIL_FROM_ADDRESS` | Remetente dos e-mails | N | `hello@example.com` |
 | `CORS_ALLOWED_ORIGINS` | Origens liberadas no CORS, separadas por vírgula. O front oficial usa o mesmo domínio (via proxy) e não precisa disso | N | `http://localhost:3000` |
 
 ---
