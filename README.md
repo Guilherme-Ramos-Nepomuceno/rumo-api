@@ -226,6 +226,10 @@ O `render.yaml` descreve a API (Docker) e o PostgreSQL. No Render: **New > Bluep
 - **Log de Auditoria:** Registrar operações sensíveis (exclusão de categorias, eventos de autenticação)
 - **Autenticação de Dois Fatores:** Implementar 2FA para segurança adicional
 
+## Segurança
+
+Achou uma falha? Relate em particular, como descrito em [SECURITY.md](SECURITY.md), e não numa issue pública.
+
 ## Licença
 
 [PolyForm Noncommercial 1.0.0](LICENSE): uso, estudo e modificação são livres para fins não comerciais, desde que mantido o aviso de autoria. O uso comercial depende de autorização do autor.
