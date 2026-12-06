@@ -62,3 +62,17 @@ jobs:
       # Garante que a imagem que o Render vai buildar continua buildando
       - name: docker build
         run: docker build -t rumo-api:ci .
+
+  audit:
+    # ADR-022 (no rumo, docs/adr): vulnerabilidade alta ou crítica numa
+    # dependência de produção barra o PR. Aviso sem nota de gravidade também barra.
+    name: Dependências
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer audit --locked --no-dev --ignore-severity=low --ignore-severity=medium
