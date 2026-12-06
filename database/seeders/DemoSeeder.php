@@ -26,11 +26,11 @@ class DemoSeeder extends Seeder
 
     /** e-mail => [perfil, nome, áreas] */
     public const PEOPLE = [
-        'geral@rumo.test'    => [GeneralDemo::class, 'Demo Geral', ['general']],
-        'saude@rumo.test'    => [HealthDemo::class, 'Demo Saúde', ['health']],
+        'geral@rumo.test' => [GeneralDemo::class, 'Demo Geral', ['general']],
+        'saude@rumo.test' => [HealthDemo::class, 'Demo Saúde', ['health']],
         'trabalho@rumo.test' => [WorkDemo::class, 'Demo Trabalho', ['work']],
-        'estudo@rumo.test'   => [StudyDemo::class, 'Demo Estudo', ['study']],
-        'habitos@rumo.test'  => [BuildHabitsDemo::class, 'Demo Hábitos', ['habits']],
+        'estudo@rumo.test' => [StudyDemo::class, 'Demo Estudo', ['study']],
+        'habitos@rumo.test' => [BuildHabitsDemo::class, 'Demo Hábitos', ['habits']],
     ];
 
     public function run(): void

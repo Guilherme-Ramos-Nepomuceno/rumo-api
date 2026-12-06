@@ -67,8 +67,8 @@ class StreakController extends Controller
 
         return response()->json([
             'streak_days' => StreakDays::of($user),
-            'days'        => $days,
-            'recurring'   => $this->recurring($user),
+            'days' => $days,
+            'recurring' => $this->recurring($user),
         ]);
     }
 
@@ -92,9 +92,9 @@ class StreakController extends Controller
             ->get(['series_id', 'end_date', 'completed_at', 'status'])
             ->groupBy('series_id')
             ->map(fn ($occurrences, $seriesId) => [
-                'series_id'   => $seriesId,
+                'series_id' => $seriesId,
                 'occurrences' => $occurrences->take(self::OCCURRENCES_PER_SERIES)->map(fn (Task $t) => [
-                    'due'          => $t->end_date?->toIso8601String(),
+                    'due' => $t->end_date?->toIso8601String(),
                     'completed_at' => $t->status === 'completed' ? $t->completed_at?->toIso8601String() : null,
                 ])->values(),
             ])

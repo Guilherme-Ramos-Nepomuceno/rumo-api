@@ -36,7 +36,7 @@ class AnthropicClient implements LlmClient
         $block = collect($response->json('content', []))->firstWhere('type', 'tool_use');
         $items = $block['input']['items'] ?? null;
 
-        if (!is_array($items)) {
+        if (! is_array($items)) {
             throw new \RuntimeException('Resposta do LLM sem subtarefas.');
         }
 

@@ -18,7 +18,7 @@ class KanbanSortService
             foreach ($items as $item) {
                 Task::where('id', $item['id'])->where('user_id', $userId)->update([
                     'order' => $item['order'],
-                    'status' => $item['status']
+                    'status' => $item['status'],
                 ]);
             }
         });

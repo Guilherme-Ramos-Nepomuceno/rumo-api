@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const OLD_VERSIONS = ['min', 'std', 'full', 'skip'];
+
     private const NEW_VERSIONS = ['min', 'std', 'full', 'skip', 'clean', 'slip'];
 
     public function up(): void

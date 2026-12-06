@@ -70,7 +70,7 @@ class LlmProvidersTest extends TestCase
         foreach (['llm models fallback', 'breakdown fallback'] as $mensagem) {
             Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context) => $message === $mensagem
                 && $context['error'] === ConnectionException::class
-                && !str_contains((string) json_encode($context), 'gem-secreta'))->once();
+                && ! str_contains((string) json_encode($context), 'gem-secreta'))->once();
         }
     }
 
@@ -148,8 +148,8 @@ class LlmProvidersTest extends TestCase
 
         $res = $this->actingAsJwt($user)->putJson('/api/v1/settings/llm', [
             'provider' => 'gemini',
-            'model'    => 'gemini-2.5-flash-exp',
-            'api_key'  => 'my-gem-key',
+            'model' => 'gemini-2.5-flash-exp',
+            'api_key' => 'my-gem-key',
         ]);
 
         $res->assertStatus(200)
@@ -164,8 +164,8 @@ class LlmProvidersTest extends TestCase
 
         $fallback = $this->actingAsJwt($user)->putJson('/api/v1/settings/llm', [
             'provider' => 'openai',
-            'model'    => 'gpt-4o-mini',
-            'api_key'  => 'my-oai-key',
+            'model' => 'gpt-4o-mini',
+            'api_key' => 'my-oai-key',
         ]);
 
         $fallback->assertStatus(200)

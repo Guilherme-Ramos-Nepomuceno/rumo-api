@@ -37,8 +37,8 @@ class Habit extends Model
 
     // start_date fica como string Y-m-d: é o dia do usuário, sem fuso
     protected $casts = [
-        'paused_at'     => 'datetime',
-        'tracks_time'   => 'boolean',
+        'paused_at' => 'datetime',
+        'tracks_time' => 'boolean',
         'weekly_target' => 'integer',
     ];
 

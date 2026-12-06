@@ -66,17 +66,17 @@ class HabitController extends Controller
     private function rules(): array
     {
         return [
-            'paused'          => 'sometimes|boolean',
-            'start_date'      => 'nullable|date_format:Y-m-d',
+            'paused' => 'sometimes|boolean',
+            'start_date' => 'nullable|date_format:Y-m-d',
             // Como registrar: marcar, quantidade (com unidade) ou tempo
-            'tracks_time'     => 'nullable|boolean',
-            'quantity_unit'   => 'nullable|string|max:24',
-            'weekly_target'   => 'nullable|integer|between:1,7',
-            'min_version'     => 'nullable|string|max:255',
-            'std_version'     => 'nullable|string|max:255',
-            'full_version'    => 'nullable|string|max:255',
+            'tracks_time' => 'nullable|boolean',
+            'quantity_unit' => 'nullable|string|max:24',
+            'weekly_target' => 'nullable|integer|between:1,7',
+            'min_version' => 'nullable|string|max:255',
+            'std_version' => 'nullable|string|max:255',
+            'full_version' => 'nullable|string|max:255',
             // "Depois de ___, eu ___" e o que deixar à vista
-            'if_then_plan'    => 'nullable|string|max:2000',
+            'if_then_plan' => 'nullable|string|max:2000',
             'environment_cue' => 'nullable|string|max:500',
         ];
     }
@@ -95,19 +95,19 @@ class HabitController extends Controller
     private function format(Habit $h): array
     {
         return [
-            'id'              => $h->id,
-            'title'           => $h->title,
-            'paused'          => $h->paused_at !== null,
-            'start_date'      => $h->start_date,
-            'tracks_time'     => (bool) ($h->tracks_time ?? true),
-            'quantity_unit'   => $h->quantity_unit,
-            'weekly_target'   => $h->weekly_target,
-            'min_version'     => $h->min_version,
-            'std_version'     => $h->std_version,
-            'full_version'    => $h->full_version,
-            'if_then_plan'    => $h->if_then_plan,
+            'id' => $h->id,
+            'title' => $h->title,
+            'paused' => $h->paused_at !== null,
+            'start_date' => $h->start_date,
+            'tracks_time' => (bool) ($h->tracks_time ?? true),
+            'quantity_unit' => $h->quantity_unit,
+            'weekly_target' => $h->weekly_target,
+            'min_version' => $h->min_version,
+            'std_version' => $h->std_version,
+            'full_version' => $h->full_version,
+            'if_then_plan' => $h->if_then_plan,
             'environment_cue' => $h->environment_cue,
-            'created_at'      => $h->created_at->toIso8601String(),
+            'created_at' => $h->created_at->toIso8601String(),
         ];
     }
 }

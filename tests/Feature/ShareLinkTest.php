@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** Link público de compartilhamento (ADR-012, PRD-001 fase 6). */
@@ -45,7 +46,7 @@ class ShareLinkTest extends TestCase
         return $task;
     }
 
-    private function criar(array $body): \Illuminate\Testing\TestResponse
+    private function criar(array $body): TestResponse
     {
         return $this->actingAsJwt($this->eu)->postJson('/api/v1/share-links', $body);
     }

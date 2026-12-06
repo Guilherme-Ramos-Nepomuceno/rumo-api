@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
  * conclusão ou a mediana do histórico. Desligada: atividade sem tempo fica fora
  * da carga e o app não pergunta quanto durou.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {

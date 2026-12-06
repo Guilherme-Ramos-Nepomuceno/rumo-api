@@ -45,7 +45,7 @@ class GeminiClient implements LlmClient
         $call = collect($parts)->first(fn ($p) => isset($p['functionCall']['name']) && $p['functionCall']['name'] === BreakdownSchema::TOOL_NAME);
         $items = $call['functionCall']['args']['items'] ?? null;
 
-        if (!is_array($items)) {
+        if (! is_array($items)) {
             throw new \RuntimeException('Resposta do Gemini sem subtarefas.');
         }
 

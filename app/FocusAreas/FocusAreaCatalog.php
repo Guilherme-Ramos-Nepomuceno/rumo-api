@@ -69,7 +69,7 @@ final class FocusAreaCatalog
         foreach ($newAreas as $area) {
             foreach (self::areas()[$area]['categories'] ?? [] as $category) {
                 $key = self::normalize($category['label']);
-                if (!isset($taken[$key])) {
+                if (! isset($taken[$key])) {
                     $out[] = $category;
                     $taken[$key] = true;
                 }
@@ -99,12 +99,12 @@ final class FocusAreaCatalog
     public static function publicCatalog(): array
     {
         return collect(self::areas())->map(fn ($a, $key) => [
-            'key'         => $key,
-            'label'       => $a['label'],
+            'key' => $key,
+            'label' => $a['label'],
             'description' => $a['description'],
-            'categories'  => array_map(fn ($c) => $c['label'], $a['categories']),
-            'counters'    => array_map(fn ($k) => config("focus_areas.counters.{$k}.label"), $a['counters'] ?? []),
-            'defaults'    => $a['defaults'],
+            'categories' => array_map(fn ($c) => $c['label'], $a['categories']),
+            'counters' => array_map(fn ($k) => config("focus_areas.counters.{$k}.label"), $a['counters'] ?? []),
+            'defaults' => $a['defaults'],
         ])->values()->all();
     }
 }

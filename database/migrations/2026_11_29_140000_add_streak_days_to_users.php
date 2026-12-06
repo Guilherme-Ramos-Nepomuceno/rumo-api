@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
  * (segunda a sexta), "mon_sat" ou "all". Vazio segue o padrão das áreas de
  * foco: segunda a sexta para quem escolheu só Trabalho, todos os dias para os demais.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {

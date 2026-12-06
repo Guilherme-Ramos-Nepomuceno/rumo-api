@@ -42,6 +42,7 @@ class AccountTest extends TestCase
     private function token(?User $user = null): string
     {
         $user = ($user ?? $this->user)->fresh();
+
         return app(JwtService::class)->encode($user->id, $user->token_version);
     }
 
@@ -169,6 +170,7 @@ class AccountTest extends TestCase
         // (nos testes o guard "lembra" o usuário do request anterior)
         $semUsuarioLembrado = function () {
             $this->app['auth']->forgetGuards();
+
             return $this;
         };
 

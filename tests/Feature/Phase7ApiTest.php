@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Category;
 use App\Models\HabitCheckin;
 use App\Models\Objective;
 use App\Models\ShareLink;
-use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;

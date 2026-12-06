@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\FocusAreas\FocusAreaCatalog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use App\FocusAreas\FocusAreaCatalog;
 
 class Category extends Model
 {
@@ -89,15 +89,17 @@ class Category extends Model
 
     public static function resolveId($idOrSlug)
     {
-        if (!$idOrSlug) return null;
-        
+        if (! $idOrSlug) {
+            return null;
+        }
+
         // If it's already a valid UUID, verify it actually exists in the categories table
         // (prevents FK violations from stale/local temporary UUIDs)
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $idOrSlug)) {
             $exists = self::where('id', $idOrSlug)
                 ->where(function ($q) {
                     $q->where('user_id', auth()->id())
-                      ->orWhere('is_system', true);
+                        ->orWhere('is_system', true);
                 })
                 ->exists();
 
@@ -114,7 +116,7 @@ class Category extends Model
             'water' => 'Água',
             'food' => 'Alimentação',
             'home' => 'Casa',
-            'others' => 'Outros'
+            'others' => 'Outros',
         ];
 
         $normalizedKey = mb_strtolower(trim((string) $idOrSlug));
@@ -122,12 +124,12 @@ class Category extends Model
 
         // Try to find the category for the authenticated user or system categories (case-insensitive)
         $cat = self::whereRaw('LOWER(label) = ?', [mb_strtolower($mappedLabel)])
-            ->where(function($q) {
+            ->where(function ($q) {
                 $q->where('user_id', auth()->id())
-                  ->orWhere('is_system', true);
+                    ->orWhere('is_system', true);
             })
             ->first();
-            
+
         return $cat?->id;
     }
 

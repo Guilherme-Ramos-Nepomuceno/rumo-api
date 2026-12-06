@@ -13,7 +13,7 @@ return new class extends Migration
     // Fixo aqui (e não lido do config) para a migração não mudar se o catálogo mudar
     private const COUNTERS_BY_AREA = [
         'health' => ['kind' => 'water', 'label' => 'Água'],
-        'study'  => ['kind' => 'reading', 'label' => 'Leitura'],
+        'study' => ['kind' => 'reading', 'label' => 'Leitura'],
     ];
 
     public function up(): void
@@ -25,16 +25,16 @@ return new class extends Migration
 
             foreach ($areas as $area) {
                 $preset = self::COUNTERS_BY_AREA[$area] ?? null;
-                if (!$preset || in_array($preset['kind'], $have, true)) {
+                if (! $preset || in_array($preset['kind'], $have, true)) {
                     continue;
                 }
                 DB::table('counters')->insert([
-                    'id'         => (string) Str::uuid7(),
-                    'user_id'    => $user->id,
-                    'kind'       => $preset['kind'],
-                    'label'      => $preset['label'],
-                    'enabled'    => true,
-                    'position'   => ++$position,
+                    'id' => (string) Str::uuid7(),
+                    'user_id' => $user->id,
+                    'kind' => $preset['kind'],
+                    'label' => $preset['label'],
+                    'enabled' => true,
+                    'position' => ++$position,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

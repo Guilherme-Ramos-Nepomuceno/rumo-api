@@ -13,7 +13,7 @@ class JwtAuthenticate
     {
         $token = $request->bearerToken() ?? $request->cookie('token');
 
-        if (!$token) {
+        if (! $token) {
             return $this->unauthenticated();
         }
 

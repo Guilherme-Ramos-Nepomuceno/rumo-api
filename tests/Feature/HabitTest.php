@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -162,7 +163,7 @@ class HabitTest extends TestCase
         $this->assertSame(['std'], DB::table('habit_checkins')->pluck('version')->all());
         $this->assertSame([$construir->id], DB::table('share_links')->pluck('target_id')->all());
         $this->assertNull(Task::find($tarefa->id)->habit_id);
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('habits', 'direction'));
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('habit_checkins', 'cue_place'));
+        $this->assertFalse(Schema::hasColumn('habits', 'direction'));
+        $this->assertFalse(Schema::hasColumn('habit_checkins', 'cue_place'));
     }
 }

@@ -12,9 +12,9 @@ class BreakdownClient
     public function clientFor(string $provider): LlmClient
     {
         return match ($provider) {
-            'gemini' => new GeminiClient(),
-            'openai' => new OpenAiClient(),
-            default => new AnthropicClient(),
+            'gemini' => new GeminiClient,
+            'openai' => new OpenAiClient,
+            default => new AnthropicClient,
         };
     }
 

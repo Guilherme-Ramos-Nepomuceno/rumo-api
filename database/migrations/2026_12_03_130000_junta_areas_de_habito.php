@@ -14,13 +14,13 @@ return new class extends Migration
     {
         DB::table('users')->whereNotNull('focus_areas')->orderBy('id')->each(function ($user) {
             $areas = json_decode($user->focus_areas, true);
-            if (!is_array($areas)) {
+            if (! is_array($areas)) {
                 return;
             }
             $next = [];
             foreach ($areas as $area) {
                 $area = in_array($area, ['build_habits', 'quit_habit'], true) ? 'habits' : $area;
-                if (!in_array($area, $next, true)) {
+                if (! in_array($area, $next, true)) {
                     $next[] = $area;
                 }
             }

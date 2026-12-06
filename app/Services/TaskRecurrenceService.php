@@ -36,7 +36,7 @@ class TaskRecurrenceService
     {
         // Hábito não vira mais tarefa (PRD-004, fase 4): uma tarefa antiga de hábito
         // termina e não gera a próxima ocorrência
-        if (!$task->is_periodic || !$task->periodic_unit || !$task->periodic_value || $task->habit_id) {
+        if (! $task->is_periodic || ! $task->periodic_unit || ! $task->periodic_value || $task->habit_id) {
             return null;
         }
 
@@ -62,14 +62,14 @@ class TaskRecurrenceService
 
         // Todas as ocorrências levam o id da primeira: é a série da sequência
         // por atividade recorrente (PRD-002, seção 5). O clone copia o campo.
-        if (!$task->series_id) {
+        if (! $task->series_id) {
             $task->forceFill(['series_id' => $task->id])->save();
         }
 
         // Criar clone limpo
         $newTask = $task->replicate([
-            'completed_at', 
-            'progress', 
+            'completed_at',
+            'progress',
             'elapsed_time',
             'current_subtask_index',
             // Avaliação e cronômetro pertencem à ocorrência concluída, não à próxima

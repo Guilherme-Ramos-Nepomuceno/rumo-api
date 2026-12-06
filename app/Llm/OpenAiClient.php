@@ -37,7 +37,7 @@ class OpenAiClient implements LlmClient
         $decoded = is_string($argsRaw) ? json_decode($argsRaw, true) : $argsRaw;
         $items = is_array($decoded) ? ($decoded['items'] ?? null) : null;
 
-        if (!is_array($items)) {
+        if (! is_array($items)) {
             throw new \RuntimeException('Resposta da OpenAI sem subtarefas.');
         }
 

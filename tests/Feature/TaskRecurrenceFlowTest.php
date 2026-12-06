@@ -34,15 +34,15 @@ class TaskRecurrenceFlowTest extends TestCase
     public function test_proxima_ocorrencia_nao_herda_nota_esperada_nem_avaliacao(): void
     {
         $user = User::factory()->create();
-        $task = Task::factory()->for($user)->periodic(1, 'days')->create(["expected_satisfaction" => 4, "expected_difficulty" => "hard"]);
+        $task = Task::factory()->for($user)->periodic(1, 'days')->create(['expected_satisfaction' => 4, 'expected_difficulty' => 'hard']);
 
         $this->actingAsJwt($user)
-            ->postJson("/api/v1/tasks/{$task->id}/complete", ["actual_difficulty" => "easy", "actual_satisfaction" => 2])
+            ->postJson("/api/v1/tasks/{$task->id}/complete", ['actual_difficulty' => 'easy', 'actual_satisfaction' => 2])
             ->assertOk()
-            ->assertJsonMissingPath("data.expected_satisfaction")
-            ->assertJsonMissingPath("data.expected_difficulty");
+            ->assertJsonMissingPath('data.expected_satisfaction')
+            ->assertJsonMissingPath('data.expected_difficulty');
 
-        $next = $user->tasks()->where("status", "pending")->sole();
+        $next = $user->tasks()->where('status', 'pending')->sole();
         $this->assertNull($next->expected_satisfaction);
         $this->assertNull($next->expected_difficulty);
         $this->assertNull($next->actual_satisfaction);
@@ -54,9 +54,9 @@ class TaskRecurrenceFlowTest extends TestCase
         $user = User::factory()->create();
 
         $id = $this->actingAsJwt($user)
-            ->postJson("/api/v1/tasks", ["title" => "Ligar para o banco", "start_date" => now()->toDateString(), "end_date" => now()->toDateString(), "expected_satisfaction" => 4, "expected_difficulty" => "hard"])
+            ->postJson('/api/v1/tasks', ['title' => 'Ligar para o banco', 'start_date' => now()->toDateString(), 'end_date' => now()->toDateString(), 'expected_satisfaction' => 4, 'expected_difficulty' => 'hard'])
             ->assertCreated()
-            ->json("data.id");
+            ->json('data.id');
 
         $task = Task::findOrFail($id);
         $this->assertNull($task->expected_satisfaction);
@@ -112,21 +112,21 @@ class TaskRecurrenceFlowTest extends TestCase
     public function test_tarefa_semanal_guarda_os_dias_escolhidos(): void
     {
         $user = User::factory()->create();
-        $base = ["title" => "Revisão", "start_date" => "2026-11-30T03:00:00Z", "end_date" => "2026-11-30T03:00:00Z", "is_periodic" => true, "periodic_value" => 1, "periodic_unit" => "weeks"];
+        $base = ['title' => 'Revisão', 'start_date' => '2026-11-30T03:00:00Z', 'end_date' => '2026-11-30T03:00:00Z', 'is_periodic' => true, 'periodic_value' => 1, 'periodic_unit' => 'weeks'];
 
         $id = $this->actingAsJwt($user)
-            ->postJson("/api/v1/tasks", $base + ["periodic_weekdays" => [1, 0]])
+            ->postJson('/api/v1/tasks', $base + ['periodic_weekdays' => [1, 0]])
             ->assertCreated()
-            ->assertJsonPath("data.periodic_weekdays", [0, 1])
-            ->json("data.id");
+            ->assertJsonPath('data.periodic_weekdays', [0, 1])
+            ->json('data.id');
 
         $this->actingAsJwt($user)
-            ->withHeader("X-Timezone", "America/Sao_Paulo")
+            ->withHeader('X-Timezone', 'America/Sao_Paulo')
             ->postJson("/api/v1/tasks/{$id}/complete", [])
             ->assertOk();
-        $next = $user->tasks()->where("status", "pending")->sole();
-        $this->assertSame("2026-12-06", $next->end_date->setTimezone("America/Sao_Paulo")->toDateString());
+        $next = $user->tasks()->where('status', 'pending')->sole();
+        $this->assertSame('2026-12-06', $next->end_date->setTimezone('America/Sao_Paulo')->toDateString());
 
-        $this->actingAsJwt($user)->postJson("/api/v1/tasks", $base + ["periodic_weekdays" => [7]])->assertUnprocessable();
+        $this->actingAsJwt($user)->postJson('/api/v1/tasks', $base + ['periodic_weekdays' => [7]])->assertUnprocessable();
     }
 }

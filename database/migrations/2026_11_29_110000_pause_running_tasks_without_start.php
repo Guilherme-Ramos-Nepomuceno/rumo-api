@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
  * ela começou, então vai para "em pausa", com o tempo acumulado preservado.
  * Tarefa sem tempo em andamento fica como está (não tem cronômetro).
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         DB::table('tasks')

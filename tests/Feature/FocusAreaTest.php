@@ -8,6 +8,7 @@ use App\Models\Counter;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Áreas de foco (ADR-009, PRD-001 fase 3). */
@@ -30,6 +31,7 @@ class FocusAreaTest extends TestCase
     private function labels(User $user): array
     {
         $res = $this->actingAsJwt($user)->getJson('/api/v1/categories')->assertOk();
+
         return collect($res->json('data'))->pluck('label')->sort()->values()->all();
     }
 
@@ -203,7 +205,7 @@ class FocusAreaTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_03_130000_junta_areas_de_habito.php');
         $quem = User::factory()->create();
-        \Illuminate\Support\Facades\DB::table('users')->where('id', $quem->id)->update(['focus_areas' => json_encode(['quit_habit', 'work', 'build_habits'])]);
+        DB::table('users')->where('id', $quem->id)->update(['focus_areas' => json_encode(['quit_habit', 'work', 'build_habits'])]);
 
         $migration->up();
 

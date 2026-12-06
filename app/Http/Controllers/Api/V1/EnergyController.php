@@ -17,7 +17,7 @@ class EnergyController extends Controller
     {
         $validated = $request->validate([
             'from' => 'nullable|date_format:Y-m-d',
-            'to'   => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d',
         ]);
 
         $from = $validated['from'] ?? now($this->userTimezone($request))->subDays(30)->toDateString();
@@ -36,7 +36,7 @@ class EnergyController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            'date'  => 'nullable|date_format:Y-m-d',
+            'date' => 'nullable|date_format:Y-m-d',
             'level' => ['required', Rule::in(EnergyLevel::LEVELS)],
         ]);
 

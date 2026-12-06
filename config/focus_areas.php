@@ -18,34 +18,34 @@ return [
     // (a pessoa escolhe ao configurar). Personalizados não estão aqui.
     'counters' => [
         'water' => [
-            'label'       => 'Água',
+            'label' => 'Água',
             'description' => 'Os copos do dia, um toque por copo.',
-            'measures'    => ['ml'],
+            'measures' => ['ml'],
         ],
         'reading' => [
-            'label'       => 'Leitura',
+            'label' => 'Leitura',
             'description' => 'Páginas ou tempo de leitura por dia, com a semana em barras.',
-            'measures'    => ['pages', 'time'],
+            'measures' => ['pages', 'time'],
         ],
     ],
 
     'areas' => [
         'health' => [
-            'label'       => 'Saúde',
+            'label' => 'Saúde',
             'description' => 'Treino, alimentação, água e sono, com contagens rápidas.',
-            'categories'  => [
+            'categories' => [
                 ['label' => 'Treino', 'icon' => 'Dumbbell', 'quadrant' => 'physical'],
                 ['label' => 'Alimentação', 'icon' => 'Utensils', 'quadrant' => 'physical'],
                 ['label' => 'Sono', 'icon' => 'Moon', 'quadrant' => 'recovery'],
             ],
-            'counters'    => ['water'],
+            'counters' => ['water'],
             'system_categories' => ['Saúde'],
             'defaults' => ['tracks_time' => false],
         ],
         'work' => [
-            'label'       => 'Trabalho',
+            'label' => 'Trabalho',
             'description' => 'Projetos e entregas no Kanban, com prazos e objetivos.',
-            'categories'  => [
+            'categories' => [
                 ['label' => 'Projetos', 'icon' => 'FolderOpen', 'quadrant' => 'mental'],
                 ['label' => 'Reuniões', 'icon' => 'Users', 'quadrant' => 'social'],
                 ['label' => 'Administrativo', 'icon' => 'FileText', 'quadrant' => 'mental'],
@@ -54,26 +54,26 @@ return [
             'defaults' => ['tracks_time' => true],
         ],
         'study' => [
-            'label'       => 'Estudo',
+            'label' => 'Estudo',
             'description' => 'Estudo e leitura, com páginas e tempo de estudo.',
-            'categories'  => [],
-            'counters'    => ['reading'],
+            'categories' => [],
+            'counters' => ['reading'],
             'system_categories' => ['Estudo'],
             'defaults' => ['tracks_time' => true],
         ],
         // Criar e largar viraram uma área só (PRD-004, fase 6): a direção é escolhida
         // ao criar cada hábito
         'habits' => [
-            'label'       => 'Hábitos',
+            'label' => 'Hábitos',
             'description' => 'Criar uma rotina nova ou largar um hábito, começando pequeno.',
-            'categories'  => [],
+            'categories' => [],
             'system_categories' => ['Pessoal'],
             'defaults' => ['tracks_time' => false],
         ],
         'general' => [
-            'label'       => 'Geral',
+            'label' => 'Geral',
             'description' => 'Tudo junto: tarefas, hábitos, contadores e objetivos.',
-            'categories'  => [],
+            'categories' => [],
             'system_categories' => ['*'],
             'defaults' => ['tracks_time' => true],
         ],

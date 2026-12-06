@@ -22,7 +22,7 @@ class Objective extends Model
 
     protected $casts = [
         'target_date' => 'datetime',
-        'progress'    => 'integer',
+        'progress' => 'integer',
     ];
 
     public function user()
@@ -42,9 +42,9 @@ class Objective extends Model
 
     public function recalculateProgress(): void
     {
-        $total     = $this->tasks()->count();
+        $total = $this->tasks()->count();
         $completed = $this->tasks()->where('status', 'completed')->count();
-        $progress  = $total > 0 ? (int) round($completed / $total * 100) : 0;
+        $progress = $total > 0 ? (int) round($completed / $total * 100) : 0;
         $this->update(['progress' => $progress]);
     }
 }

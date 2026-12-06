@@ -14,7 +14,9 @@ class HistoryFilterTest extends TestCase
     use RefreshDatabase;
 
     private User $user;
+
     private Category $treino;
+
     private Category $estudo;
 
     protected function setUp(): void

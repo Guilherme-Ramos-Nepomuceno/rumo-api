@@ -17,9 +17,10 @@ class JwtService
     public function encode(string $userId, int $version = 0): string
     {
         $now = time();
+
         return JWT::encode(
             [
-                'id'  => $userId,
+                'id' => $userId,
                 'jti' => (string) Str::uuid(),
                 'ver' => $version,
                 'iat' => $now,

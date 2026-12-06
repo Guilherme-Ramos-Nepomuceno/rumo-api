@@ -63,7 +63,7 @@ class EmailGatewayTest extends TestCase
 
     public function test_comando_de_teste_envia_pela_porta(): void
     {
-        $emails = new RecordingEmailGateway();
+        $emails = new RecordingEmailGateway;
         $this->app->instance(EmailGateway::class, $emails);
 
         $this->artisan('rumo:email-teste', ['para' => 'ana@exemplo.com'])->assertSuccessful();
@@ -75,7 +75,7 @@ class EmailGatewayTest extends TestCase
 
     public function test_comando_de_teste_recusa_email_invalido(): void
     {
-        $emails = new RecordingEmailGateway();
+        $emails = new RecordingEmailGateway;
         $this->app->instance(EmailGateway::class, $emails);
 
         $this->artisan('rumo:email-teste', ['para' => 'nao-e-email'])->assertFailed();

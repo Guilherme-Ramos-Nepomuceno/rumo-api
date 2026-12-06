@@ -15,9 +15,7 @@ use Illuminate\Validation\Rule;
  */
 class LlmSettingsController extends Controller
 {
-    public function __construct(private ProviderModels $providerModels)
-    {
-    }
+    public function __construct(private ProviderModels $providerModels) {}
 
     public function show(Request $request)
     {
@@ -32,9 +30,9 @@ class LlmSettingsController extends Controller
 
         $data = $request->validate([
             'provider' => ['required', Rule::in($providers)],
-            'model'    => ['required', 'string', 'max:120'],
+            'model' => ['required', 'string', 'max:120'],
             // Ausente: mantém a chave atual. Vazia: remove a chave.
-            'api_key'  => 'sometimes|nullable|string|max:255',
+            'api_key' => 'sometimes|nullable|string|max:255',
         ]);
 
         $userId = (string) $request->user()->id;
@@ -55,7 +53,7 @@ class LlmSettingsController extends Controller
         $fallback = config("rumo.llm.providers.{$data['provider']}.models", []);
         $allowed = array_values(array_unique(array_merge($models, $fallback)));
 
-        if (!in_array($data['model'], $allowed, true)) {
+        if (! in_array($data['model'], $allowed, true)) {
             return response()->json(['message' => 'Modelo indisponível para este provedor.', 'models' => $allowed], 422);
         }
 
@@ -76,12 +74,12 @@ class LlmSettingsController extends Controller
         $provider = $setting?->provider ?? 'anthropic';
 
         return [
-            'provider'  => $provider,
-            'model'     => $setting?->model,
-            'has_key'   => (bool) $setting?->api_key_encrypted,
+            'provider' => $provider,
+            'model' => $setting?->model,
+            'has_key' => (bool) $setting?->api_key_encrypted,
             'providers' => collect(config('rumo.llm.providers'))
                 ->map(fn ($p, $key) => [
-                    'label'  => $p['label'],
+                    'label' => $p['label'],
                     'models' => $this->providerModels->forUser($userId, (string) $key),
                 ])
                 ->all(),

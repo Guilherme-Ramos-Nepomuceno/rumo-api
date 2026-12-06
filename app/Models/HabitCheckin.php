@@ -11,6 +11,7 @@ class HabitCheckin extends Model
 
     // Versões feitas e "não fiz"
     public const VERSIONS = ['min', 'std', 'full', 'skip'];
+
     // Dia que conta como feito na constância
     public const DONE_VERSIONS = ['min', 'std', 'full'];
 
@@ -25,8 +26,8 @@ class HabitCheckin extends Model
 
     // date fica como string Y-m-d: é o dia do usuário, sem fuso
     protected $casts = [
-        'quantity'              => 'float',
-        'elapsed_seconds'       => 'integer',
+        'quantity' => 'float',
+        'elapsed_seconds' => 'integer',
     ];
 
     public function habit()

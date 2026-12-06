@@ -34,7 +34,7 @@ class ReviewStatsTest extends TestCase
     private function concluida(string $quando, array $extra = []): Task
     {
         return Task::factory()->for($this->eu)->create(array_merge([
-            'status'       => 'completed',
+            'status' => 'completed',
             'completed_at' => Carbon::parse($quando, 'UTC'),
             'elapsed_time' => 1800,
         ], $extra));

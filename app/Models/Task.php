@@ -74,6 +74,7 @@ class Task extends Model
             $days = $task->periodic_weekdays;
             if ($task->periodic_unit !== 'weeks' || ! is_array($days) || $days === []) {
                 $task->periodic_weekdays = null;
+
                 return;
             }
             $days = array_values(array_unique(array_map('intval', $days)));
@@ -101,5 +102,4 @@ class Task extends Model
     {
         return $this->hasMany(Subtask::class)->orderBy('order');
     }
-
 }

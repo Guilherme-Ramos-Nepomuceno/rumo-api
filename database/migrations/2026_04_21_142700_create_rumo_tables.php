@@ -29,10 +29,10 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->enum('status', ['pending', 'in-progress', 'paused', 'completed'])->default('pending');
             $table->enum('importance', [
-                'urgent-important', 
-                'not-urgent-important', 
-                'urgent-not-important', 
-                'not-urgent-not-important'
+                'urgent-important',
+                'not-urgent-important',
+                'urgent-not-important',
+                'not-urgent-not-important',
             ])->default('not-urgent-not-important');
             $table->enum('expected_difficulty', ['very-easy', 'easy', 'medium', 'hard', 'very-hard'])->nullable();
             $table->enum('actual_difficulty', ['very-easy', 'easy', 'medium', 'hard', 'very-hard'])->nullable();

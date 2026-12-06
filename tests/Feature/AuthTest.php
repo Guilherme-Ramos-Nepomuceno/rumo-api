@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\JwtService;
 use Firebase\JWT\JWT;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -204,6 +205,6 @@ class AuthTest extends TestCase
 
     private function tokenDe(User $user): string
     {
-        return app(\App\Services\JwtService::class)->encode($user->id);
+        return app(JwtService::class)->encode($user->id);
     }
 }

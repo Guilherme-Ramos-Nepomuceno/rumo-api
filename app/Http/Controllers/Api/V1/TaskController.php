@@ -3,23 +3,26 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\TaskResource;
 use App\Http\Resources\CategoryResource;
+use App\Http\Resources\TaskResource;
+use App\Models\Category;
 use App\Models\Subtask;
 use App\Models\Task;
-use App\Services\TaskProgressService;
 use App\Services\KanbanSortService;
+use App\Services\TaskProgressService;
 use App\Services\TaskRecurrenceService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
     protected $progressService;
+
     protected $sortService;
+
     protected $recurrenceService;
 
     public function __construct(
@@ -42,13 +45,13 @@ class TaskController extends Controller
             ->get();
 
         // Inclui as do sistema: há tarefas nelas, e sem isso o app mostra o id cru.
-        $categories = \App\Models\Category::visibleTo($user)->get();
+        $categories = Category::visibleTo($user)->get();
         $activityCount = $user->tasks()->where('status', 'completed')->count();
 
         return response()->json([
             'data' => TaskResource::collection($tasks),
             'categories' => CategoryResource::collection($categories),
-            'activity_count' => $activityCount
+            'activity_count' => $activityCount,
         ]);
     }
 
@@ -56,37 +59,37 @@ class TaskController extends Controller
     {
         $validated = $request->validate([
             'start_date' => 'nullable|date_format:Y-m-d',
-            'end_date'   => 'nullable|date_format:Y-m-d',
-            'page'       => 'nullable|integer|min:1',
+            'end_date' => 'nullable|date_format:Y-m-d',
+            'page' => 'nullable|integer|min:1',
             // Busca e filtros da Agenda (PRD-002, seção 6): valem para a página e para os totais
-            'q'           => 'nullable|string|max:100',
+            'q' => 'nullable|string|max:100',
             'category_id' => 'nullable|string|max:255',
-            'quadrant'    => ['nullable', Rule::in(\App\Models\Category::QUADRANTS)],
+            'quadrant' => ['nullable', Rule::in(Category::QUADRANTS)],
         ]);
 
         $query = $request->user()->tasks()
             ->where('status', 'completed');
 
-        if (!empty($validated['q'])) {
+        if (! empty($validated['q'])) {
             $term = '%'.mb_strtolower(trim($validated['q'])).'%';
             $query->where(fn ($q) => $q->whereRaw('LOWER(title) LIKE ?', [$term])->orWhereRaw('LOWER(description) LIKE ?', [$term]));
         }
 
-        if (!empty($validated['category_id'])) {
-            $query->where('category_id', \App\Models\Category::resolveId($validated['category_id']));
+        if (! empty($validated['category_id'])) {
+            $query->where('category_id', Category::resolveId($validated['category_id']));
         }
 
-        if (!empty($validated['quadrant'])) {
-            $query->whereIn('category_id', \App\Models\Category::select('id')->where('quadrant', $validated['quadrant']));
+        if (! empty($validated['quadrant'])) {
+            $query->whereIn('category_id', Category::select('id')->where('quadrant', $validated['quadrant']));
         }
 
         // Dias inteiros no fuso do usuário: o end_date inclui o próprio dia
         $tz = $this->userTimezone($request);
-        if (!empty($validated['start_date'])) {
+        if (! empty($validated['start_date'])) {
             $query->where('completed_at', '>=', Carbon::parse($validated['start_date'], $tz)->startOfDay()->utc());
         }
 
-        if (!empty($validated['end_date'])) {
+        if (! empty($validated['end_date'])) {
             $query->where('completed_at', '<=', Carbon::parse($validated['end_date'], $tz)->endOfDay()->utc());
         }
 
@@ -99,7 +102,6 @@ class TaskController extends Controller
         return TaskResource::collection($query->with(['category'])->latest('completed_at')->paginate(20))
             ->additional(['stats' => $stats]);
     }
-
 
     public function store(Request $request)
     {
@@ -136,10 +138,10 @@ class TaskController extends Controller
             'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
         ]);
 
-        $data['category_id']   = \App\Models\Category::resolveId($data['category_id'] ?? null);
-        $data['tracks_time']   = $data['tracks_time'] ?? true;
+        $data['category_id'] = Category::resolveId($data['category_id'] ?? null);
+        $data['tracks_time'] = $data['tracks_time'] ?? true;
         $data['estimated_time'] = $data['estimated_time'] ?? 0;
-        $data['elapsed_time']   = 0;
+        $data['elapsed_time'] = 0;
 
         return DB::transaction(function () use ($data, $request) {
             $task = $request->user()->tasks()->create(collect($data)->except('subtasks')->toArray());
@@ -159,6 +161,7 @@ class TaskController extends Controller
     public function show(Task $task)
     {
         Gate::authorize('view', $task);
+
         return new TaskResource($task->load(['category', 'subtasks']));
     }
 
@@ -211,7 +214,7 @@ class TaskController extends Controller
         ]);
 
         if (array_key_exists('category_id', $data)) {
-            $resolvedCategoryId = \App\Models\Category::resolveId($data['category_id']);
+            $resolvedCategoryId = Category::resolveId($data['category_id']);
             // Nunca apaga uma categoria existente se o front enviou vazio/legado inválido por perda de referência
             if ($resolvedCategoryId === null && $task->category_id !== null) {
                 unset($data['category_id']);
@@ -234,7 +237,7 @@ class TaskController extends Controller
             // active_started_at pode chegar como ms (número) — converter para datetime
             if (array_key_exists('active_started_at', $taskData) && is_numeric($taskData['active_started_at'])) {
                 $ms = (int) $taskData['active_started_at'];
-                $taskData['active_started_at'] = \Carbon\Carbon::createFromTimestampMs($ms);
+                $taskData['active_started_at'] = Carbon::createFromTimestampMs($ms);
             }
 
             // elapsed_time e estimated_time são NOT NULL no banco — nunca deixar null passar
@@ -246,7 +249,7 @@ class TaskController extends Controller
             }
 
             // Se o status mudar para completed e não tiver data de conclusão, define agora
-            if (isset($taskData['status']) && $taskData['status'] === 'completed' && !$task->completed_at) {
+            if (isset($taskData['status']) && $taskData['status'] === 'completed' && ! $task->completed_at) {
                 $taskData['completed_at'] = now();
             }
 
@@ -263,7 +266,7 @@ class TaskController extends Controller
 
             if (isset($data['subtasks'])) {
                 $incomingIds = collect($data['subtasks'])->pluck('id')->filter()->toArray();
-                
+
                 // Remover subtasks que não estão no payload
                 $task->subtasks()->whereNotIn('id', $incomingIds)->delete();
 
@@ -277,6 +280,7 @@ class TaskController extends Controller
 
                     if ($id && in_array($id, $existingIds, true)) {
                         $task->subtasks()->where('id', $id)->update($attributes);
+
                         continue;
                     }
 
@@ -290,7 +294,7 @@ class TaskController extends Controller
                     }
                     $subtask->save();
                 }
-                
+
                 // Recalcular progresso
                 $this->progressService->updateTaskProgress($task);
             }
@@ -394,12 +398,14 @@ class TaskController extends Controller
     {
         Gate::authorize('delete', $task);
         $task->delete();
+
         return response()->json(null, 204);
     }
 
     public function clear(Request $request)
     {
         $request->user()->tasks()->delete();
+
         return response()->json(['message' => 'All tasks cleared successfully'], 200);
     }
 

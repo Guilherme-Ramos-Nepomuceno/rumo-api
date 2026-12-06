@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * - habits.quantity_unit: hábito medido em quantidade; as versões mínima, padrão e completa viram números.
  * - habit_checkins.quantity: o total do dia.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('tasks', function (Blueprint $table) {

@@ -8,20 +8,22 @@ use App\Models\Counter;
 use App\Models\CounterEntry;
 use App\Models\HabitCheckin;
 use App\Models\Objective;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class StatsController extends Controller
 {
     public function activity(Request $request)
     {
         $user = $request->user();
-        if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
+        if (! $user) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
 
         $validated = $request->validate([
-            'start_date'  => 'nullable|date_format:Y-m-d|before_or_equal:end_date',
-            'end_date'    => 'nullable|date_format:Y-m-d',
+            'start_date' => 'nullable|date_format:Y-m-d|before_or_equal:end_date',
+            'end_date' => 'nullable|date_format:Y-m-d',
             'category_id' => 'nullable|string|max:255',
         ]);
 
@@ -64,12 +66,14 @@ class StatsController extends Controller
     public function review(Request $request)
     {
         $user = $request->user();
-        if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
+        if (! $user) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
 
         $validated = $request->validate([
             'period' => 'nullable|in:week,month',
-            'week'   => 'nullable|string|regex:/^\d{4}-W\d{1,2}$/',
-            'month'  => 'nullable|date_format:Y-m',
+            'week' => 'nullable|string|regex:/^\d{4}-W\d{1,2}$/',
+            'month' => 'nullable|date_format:Y-m',
         ]);
 
         $tz = $this->userTimezone($request);
@@ -77,7 +81,7 @@ class StatsController extends Controller
 
         if ($kind === 'month') {
             $key = $validated['month'] ?? now($tz)->format('Y-m');
-            $start = Carbon::parse($key . '-01', $tz)->startOfMonth();
+            $start = Carbon::parse($key.'-01', $tz)->startOfMonth();
             $end = $start->copy()->endOfMonth();
             $prevStart = $start->copy()->subMonthNoOverflow()->startOfMonth();
             $prevEnd = $prevStart->copy()->endOfMonth();
@@ -93,11 +97,11 @@ class StatsController extends Controller
 
         return response()->json([
             'period_kind' => $kind,
-            'key'         => $key,
-            'period'      => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
-            'summary'     => $this->reviewSummary($user, $start, $end, $tz, true),
-            'previous'    => $this->reviewSummary($user, $prevStart, $prevEnd, $tz, false),
-            'counters'    => $this->counterTotals($user, $start, $end),
+            'key' => $key,
+            'period' => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
+            'summary' => $this->reviewSummary($user, $start, $end, $tz, true),
+            'previous' => $this->reviewSummary($user, $prevStart, $prevEnd, $tz, false),
+            'counters' => $this->counterTotals($user, $start, $end),
         ]);
     }
 
@@ -108,27 +112,27 @@ class StatsController extends Controller
             ->where('status', 'completed')
             ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
             ->select('id', 'title', 'category_id', 'elapsed_time', 'estimated_time', 'tracks_time',
-                     'actual_difficulty', 'completed_at')
+                'actual_difficulty', 'completed_at')
             ->orderBy('completed_at')
             ->get();
 
         $count = $tasks->count();
         // Sem satisfação (ADR-019)
         $summary = [
-            'total_completed'    => $count,
+            'total_completed' => $count,
             'total_time_seconds' => (int) $tasks->sum('elapsed_time'),
-            'habits_completed'   => HabitCheckin::whereIn('habit_id', $user->habits()->select('id'))
+            'habits_completed' => HabitCheckin::whereIn('habit_id', $user->habits()->select('id'))
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->whereIn('version', HabitCheckin::DONE_VERSIONS)
                 ->count(),
             // Energia do dia (PRD-004, fase 3): quantos dias a pessoa disse ter pouca
-            'low_energy_days'    => $user->energyLevels()
+            'low_energy_days' => $user->energyLevels()
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->where('level', 'low')
                 ->count(),
         ];
 
-        if (!$details) {
+        if (! $details) {
             return $summary;
         }
 
@@ -157,16 +161,16 @@ class StatsController extends Controller
 
         return $summary + [
             'top_objective' => $topObjective,
-            'by_category'   => $byCategory,
-            'tasks'         => $tasks->map(fn ($t) => [
-                'id'                  => $t->id,
-                'title'               => $t->title,
-                'category_id'         => $t->category_id,
-                'elapsed_time'        => (int) $t->elapsed_time,
+            'by_category' => $byCategory,
+            'tasks' => $tasks->map(fn ($t) => [
+                'id' => $t->id,
+                'title' => $t->title,
+                'category_id' => $t->category_id,
+                'elapsed_time' => (int) $t->elapsed_time,
                 // Sem tempo (ADR-010), a estimativa não vale para "Seus tempos"
-                'estimated_time'      => $t->tracks_time === false ? null : $t->estimated_time,
-                'actual_difficulty'   => $t->actual_difficulty,
-                'completed_at'        => $t->completed_at?->copy()->setTimezone($tz)->toDateString(),
+                'estimated_time' => $t->tracks_time === false ? null : $t->estimated_time,
+                'actual_difficulty' => $t->actual_difficulty,
+                'completed_at' => $t->completed_at?->copy()->setTimezone($tz)->toDateString(),
             ])->values(),
         ];
     }
@@ -190,14 +194,14 @@ class StatsController extends Controller
             $days = $byDay->get($c->id, collect());
 
             return [
-                'id'         => $c->id,
-                'kind'       => $c->kind,
-                'label'      => $c->label,
-                'measure'    => $c->measure,
+                'id' => $c->id,
+                'kind' => $c->kind,
+                'label' => $c->label,
+                'measure' => $c->measure,
                 'unit_label' => $c->unit_label,
                 'daily_goal' => $c->daily_goal,
-                'total'      => max(0, (int) $days->sum('total')),
-                'goal_days'  => $c->daily_goal ? $days->filter(fn ($d) => (int) $d->total >= $c->daily_goal)->count() : null,
+                'total' => max(0, (int) $days->sum('total')),
+                'goal_days' => $c->daily_goal ? $days->filter(fn ($d) => (int) $d->total >= $c->daily_goal)->count() : null,
             ];
         })->values()->all();
     }
@@ -205,10 +209,12 @@ class StatsController extends Controller
     public function estimationPatterns(Request $request)
     {
         $user = $request->user();
-        if (!$user) return response()->json(['error' => 'Unauthorized'], 401);
+        if (! $user) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
 
         $validated = $request->validate([
-            'category_id'        => 'nullable|string|max:255',
+            'category_id' => 'nullable|string|max:255',
         ]);
 
         $query = $user->tasks()
@@ -217,9 +223,11 @@ class StatsController extends Controller
             ->where('estimated_time', '>', 0)
             ->where('completed_at', '>=', now()->subDays(90));
 
-        if (!empty($validated['category_id'])) {
+        if (! empty($validated['category_id'])) {
             $resolvedId = Category::resolveId($validated['category_id']);
-            if ($resolvedId) $query->where('category_id', $resolvedId);
+            if ($resolvedId) {
+                $query->where('category_id', $resolvedId);
+            }
         }
 
         $tasks = $query->select('estimated_time', 'elapsed_time')->get();
@@ -230,16 +238,16 @@ class StatsController extends Controller
         }
 
         $avgEstimated = $tasks->avg('estimated_time');
-        $avgActual    = $tasks->avg('elapsed_time');
-        $biasPct      = $avgEstimated > 0
+        $avgActual = $tasks->avg('elapsed_time');
+        $biasPct = $avgEstimated > 0
             ? round(($avgActual - $avgEstimated) / $avgEstimated * 100, 1)
             : 0;
 
         return response()->json([
-            'sample_size'          => $count,
+            'sample_size' => $count,
             'avg_estimated_seconds' => (int) round($avgEstimated),
-            'avg_actual_seconds'    => (int) round($avgActual),
-            'bias_pct'             => $biasPct,
+            'avg_actual_seconds' => (int) round($avgActual),
+            'bias_pct' => $biasPct,
         ]);
     }
 }

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * - rating_memories guarda, por atividade, a sequência de notas iguais, o valor lembrado e o par recusado.
  *   A regra fica no front (lib/rating-memory.ts); a API só guarda o estado.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('tasks', function (Blueprint $table) {

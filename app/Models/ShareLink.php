@@ -23,7 +23,7 @@ class ShareLink extends Model
     protected $fillable = ['user_id', 'token', 'kind', 'target_id', 'includes', 'timezone', 'expires_at'];
 
     protected $casts = [
-        'includes'   => 'array',
+        'includes' => 'array',
         'expires_at' => 'datetime',
     ];
 

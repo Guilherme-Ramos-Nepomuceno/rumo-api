@@ -13,15 +13,15 @@ use App\Http\Controllers\Api\V1\ObjectiveController;
 use App\Http\Controllers\Api\V1\PublicShareController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\ShareLinkController;
+use App\Http\Controllers\Api\V1\StatsController;
+use App\Http\Controllers\Api\V1\StreakController;
 use App\Http\Controllers\Api\V1\SubtaskController;
 use App\Http\Controllers\Api\V1\TaskBreakdownController;
 use App\Http\Controllers\Api\V1\TaskController;
-use App\Http\Controllers\Api\V1\StatsController;
-use App\Http\Controllers\Api\V1\StreakController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    
+
     // Auth Routes — limitadas por IP contra força bruta e criação de contas em massa
     // (limitadores definidos no AppServiceProvider)
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -56,10 +56,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/tasks/{task}', [TaskController::class, 'show']);
         Route::put('/tasks/{task}', [TaskController::class, 'update']);
         Route::delete('/tasks/{task}', [TaskController::class, 'destroy']);
-        
+
         Route::patch('/tasks/reorder', [TaskController::class, 'reorder']);
         Route::post('/tasks/{task}/complete', [TaskController::class, 'complete']);
-        
+
         // Stats
         Route::get('/stats/activity', [StatsController::class, 'activity']);
         Route::get('/stats/estimation-patterns', [StatsController::class, 'estimationPatterns']);

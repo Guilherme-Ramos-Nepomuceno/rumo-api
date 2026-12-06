@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Habit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -16,11 +15,11 @@ class HabitCompletionTypesTest extends TestCase
         $user = User::factory()->create();
 
         $created = $this->actingAsJwt($user)->postJson('/api/v1/habits', [
-            'title'         => 'Meditar',
-            'stage'         => 'acting',
-            'tracks_time'   => true,
+            'title' => 'Meditar',
+            'stage' => 'acting',
+            'tracks_time' => true,
             'weekly_target' => 2,
-            'std_version'   => '10 min',
+            'std_version' => '10 min',
         ]);
 
         $created->assertStatus(201)->assertJsonPath('weekly_target', 2);
@@ -28,8 +27,8 @@ class HabitCompletionTypesTest extends TestCase
         $habitId = $created->json('id');
 
         $checkin = $this->actingAsJwt($user)->postJson("/api/v1/habits/{$habitId}/checkins", [
-            'date'            => '2026-11-29',
-            'version'         => 'std',
+            'date' => '2026-11-29',
+            'version' => 'std',
             'elapsed_seconds' => 600,
         ]);
 

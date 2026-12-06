@@ -20,10 +20,10 @@ class Counter extends Model
     protected $fillable = ['user_id', 'kind', 'label', 'measure', 'unit_label', 'step', 'daily_goal', 'enabled', 'position'];
 
     protected $casts = [
-        'step'       => 'integer',
+        'step' => 'integer',
         'daily_goal' => 'integer',
-        'enabled'    => 'boolean',
-        'position'   => 'integer',
+        'enabled' => 'boolean',
+        'position' => 'integer',
     ];
 
     protected $hidden = ['user_id'];

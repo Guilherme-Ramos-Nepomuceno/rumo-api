@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
 use App\Models\Subtask;
 use App\Services\TaskProgressService;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class SubtaskController extends Controller
 {

@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CategoryResource;
 use App\Models\Category;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -59,7 +59,7 @@ class CategoryController extends Controller
             'is_recovery' => 'sometimes|boolean',
             'quadrant' => ['sometimes', 'nullable', Rule::in(Category::QUADRANTS)],
             'color' => 'nullable|string|max:50',
-            'icon'  => 'nullable|string|max:50',
+            'icon' => 'nullable|string|max:50',
             'archived' => 'sometimes|boolean',
         ]);
 
@@ -93,7 +93,7 @@ class CategoryController extends Controller
 
         $user = $request->user();
         $target = Category::visibleTo($user)->find($data['target_id']);
-        if (!$target) {
+        if (! $target) {
             return response()->json(['message' => 'Categoria de destino inválida.'], 422);
         }
 

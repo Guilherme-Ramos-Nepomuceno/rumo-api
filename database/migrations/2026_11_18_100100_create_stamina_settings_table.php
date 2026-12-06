@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // Pesos e limiares do modelo de carga, por usuário. Sem linha = padrão global (App\Stamina\StaminaSettings::DEFAULTS)

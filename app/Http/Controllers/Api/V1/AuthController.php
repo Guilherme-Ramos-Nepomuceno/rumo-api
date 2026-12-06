@@ -18,13 +18,13 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => PasswordRules::rules(),
         ],
-        [
-            'name.required' => 'Informe seu nome.',
-            'email.required' => 'Informe seu e-mail.',
-            'email.email' => 'Informe um e-mail válido.',
-            'email.unique' => 'Este e-mail já está cadastrado.',
-            ...PasswordRules::messages(),
-        ]);
+            [
+                'name.required' => 'Informe seu nome.',
+                'email.required' => 'Informe seu e-mail.',
+                'email.email' => 'Informe um e-mail válido.',
+                'email.unique' => 'Este e-mail já está cadastrado.',
+                ...PasswordRules::messages(),
+            ]);
 
         $user = User::create([
             'name' => $request->name,
@@ -54,6 +54,7 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         $user = $request->user();
+
         return response()->json(['name' => $user->name, 'email' => $user->email]);
     }
 

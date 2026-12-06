@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * - Campos por área (R3.5): entregável e destinatário (Trabalho), etiquetas (Estudo:
  *   a matéria), séries, repetições e carga nas subtarefas (Saúde: exercícios).
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {

@@ -19,7 +19,7 @@ class ShareLinkController extends Controller
     /** O link ativo de um item, ou todos os links ativos da pessoa quando chamado sem filtro. */
     public function show(Request $request)
     {
-        if (!$request->has('kind') && !$request->has('target_id')) {
+        if (! $request->has('kind') && ! $request->has('target_id')) {
             $user = $request->user();
             $links = ShareLink::active()
                 ->where('user_id', $user->id)
@@ -43,7 +43,7 @@ class ShareLinkController extends Controller
         }
 
         $data = $request->validate([
-            'kind'      => ['required', Rule::in(ShareLink::KINDS)],
+            'kind' => ['required', Rule::in(ShareLink::KINDS)],
             'target_id' => 'required|uuid',
         ]);
 
@@ -63,10 +63,10 @@ class ShareLinkController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'kind'            => ['required', Rule::in(ShareLink::KINDS)],
-            'target_id'       => 'required|uuid',
-            'includes'        => 'present|array',
-            'includes.*'      => ['distinct', Rule::in(ShareLink::EXTRAS)],
+            'kind' => ['required', Rule::in(ShareLink::KINDS)],
+            'target_id' => 'required|uuid',
+            'includes' => 'present|array',
+            'includes.*' => ['distinct', Rule::in(ShareLink::EXTRAS)],
             'expires_in_days' => ['nullable', 'integer', Rule::in(ShareLink::EXPIRES_IN_DAYS)],
         ]);
 
@@ -79,12 +79,12 @@ class ShareLinkController extends Controller
             ->delete();
 
         $link = ShareLink::create([
-            'user_id'    => $user->id,
-            'token'      => ShareLink::newToken(),
-            'kind'       => $data['kind'],
-            'target_id'  => $data['target_id'],
-            'includes'   => array_values($data['includes']),
-            'timezone'   => $this->userTimezone($request),
+            'user_id' => $user->id,
+            'token' => ShareLink::newToken(),
+            'kind' => $data['kind'],
+            'target_id' => $data['target_id'],
+            'includes' => array_values($data['includes']),
+            'timezone' => $this->userTimezone($request),
             'expires_at' => isset($data['expires_in_days']) ? now()->addDays($data['expires_in_days']) : null,
         ]);
 
@@ -116,11 +116,11 @@ class ShareLinkController extends Controller
     private function format(ShareLink $link): array
     {
         return [
-            'id'         => $link->id,
-            'token'      => $link->token,
-            'kind'       => $link->kind,
-            'target_id'  => $link->target_id,
-            'includes'   => $link->includes ?? [],
+            'id' => $link->id,
+            'token' => $link->token,
+            'kind' => $link->kind,
+            'target_id' => $link->target_id,
+            'includes' => $link->includes ?? [],
             'expires_at' => $link->expires_at?->toIso8601String(),
             'created_at' => $link->created_at?->toIso8601String(),
         ];

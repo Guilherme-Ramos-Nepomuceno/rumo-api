@@ -24,14 +24,15 @@ class ObjectiveController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'title'       => 'required|string|max:255',
+            'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'category_id' => ['nullable', 'uuid', $this->categoriaVisivel($request)],
             'target_date' => 'nullable|date',
-            'status'      => 'in:active,achieved,abandoned',
+            'status' => 'in:active,achieved,abandoned',
         ]);
 
         $objective = $request->user()->objectives()->create($data);
+
         return response()->json($this->format($objective->load(['category', 'tasks'])), 201);
     }
 
@@ -40,11 +41,11 @@ class ObjectiveController extends Controller
         abort_if($objective->user_id !== $request->user()->id, 403);
 
         $data = $request->validate([
-            'title'       => 'sometimes|string|max:255',
+            'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
             'category_id' => ['nullable', 'uuid', $this->categoriaVisivel($request)],
             'target_date' => 'nullable|date',
-            'status'      => 'in:active,achieved,abandoned',
+            'status' => 'in:active,achieved,abandoned',
         ]);
 
         $objective->update($data);
@@ -58,6 +59,7 @@ class ObjectiveController extends Controller
         abort_if($objective->user_id !== $request->user()->id, 403);
         $objective->tasks()->detach();
         $objective->delete();
+
         return response()->json(null, 204);
     }
 
@@ -96,18 +98,18 @@ class ObjectiveController extends Controller
     private function format(Objective $o): array
     {
         return [
-            'id'          => $o->id,
-            'title'       => $o->title,
+            'id' => $o->id,
+            'title' => $o->title,
             'description' => $o->description,
             'category_id' => $o->category_id,
-            'category'    => $o->category ? ['id' => $o->category->id, 'label' => $o->category->label, 'color' => $o->category->color, 'icon' => $o->category->icon] : null,
+            'category' => $o->category ? ['id' => $o->category->id, 'label' => $o->category->label, 'color' => $o->category->color, 'icon' => $o->category->icon] : null,
             'target_date' => $o->target_date?->toDateString(),
-            'status'      => $o->status,
-            'progress'    => $o->progress,
-            'task_ids'    => $o->tasks?->pluck('id') ?? [],
-            'task_count'  => $o->tasks?->count() ?? 0,
+            'status' => $o->status,
+            'progress' => $o->progress,
+            'task_ids' => $o->tasks?->pluck('id') ?? [],
+            'task_count' => $o->tasks?->count() ?? 0,
             'completed_task_count' => $o->tasks?->where('status', 'completed')->count() ?? 0,
-            'created_at'  => $o->created_at->toIso8601String(),
+            'created_at' => $o->created_at->toIso8601String(),
         ];
     }
 }

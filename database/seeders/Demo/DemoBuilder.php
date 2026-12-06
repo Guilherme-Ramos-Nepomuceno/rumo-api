@@ -53,8 +53,8 @@ final class DemoBuilder
     {
         $user = User::create(['name' => $name, 'email' => $email, 'password' => $password]);
         $user->forceFill([
-            'focus_areas'       => $areas,
-            'onboarded_at'      => now()->subDays(60),
+            'focus_areas' => $areas,
+            'onboarded_at' => now()->subDays(60),
             'email_verified_at' => now(),
         ])->save();
 
@@ -120,13 +120,13 @@ final class DemoBuilder
         }
 
         $task = $this->user->tasks()->create(array_merge([
-            'title'          => $title,
-            'category_id'    => isset($a['category']) ? $this->category($a['category']) : null,
-            'status'         => 'pending',
-            'start_date'     => $start->copy()->utc(),
-            'end_date'       => $due->copy()->utc(),
-            'order'          => $this->order++,
-            'tracks_time'    => $tracksTime,
+            'title' => $title,
+            'category_id' => isset($a['category']) ? $this->category($a['category']) : null,
+            'status' => 'pending',
+            'start_date' => $start->copy()->utc(),
+            'end_date' => $due->copy()->utc(),
+            'order' => $this->order++,
+            'tracks_time' => $tracksTime,
             'estimated_time' => $tracksTime ? ($a['minutes'] ?? 30) * 60 : 0,
         ], Arr::except($a, ['day', 'due', 'category', 'minutes'])));
 
@@ -149,11 +149,11 @@ final class DemoBuilder
         $a = array_merge(
             $this->rating($difficulty),
             [
-                'day'               => -$daysAgo,
-                'status'            => 'completed',
-                'progress'          => 100,
-                'completed_at'      => $completedAt->copy()->utc(),
-                'elapsed_time'      => $tracksTime ? (int) round($minutes * 60 * mt_rand(75, 140) / 100) : 0,
+                'day' => -$daysAgo,
+                'status' => 'completed',
+                'progress' => 100,
+                'completed_at' => $completedAt->copy()->utc(),
+                'elapsed_time' => $tracksTime ? (int) round($minutes * 60 * mt_rand(75, 140) / 100) : 0,
             ],
             Arr::except($a, ['hour', 'difficulty']),
         );
@@ -182,10 +182,10 @@ final class DemoBuilder
     public function objective(string $title, array $a, array $tasks): Objective
     {
         $objective = $this->user->objectives()->create(array_merge([
-            'title'       => $title,
+            'title' => $title,
             'category_id' => isset($a['category']) ? $this->category($a['category']) : null,
             'target_date' => isset($a['target']) ? $this->day($a['target'])->utc() : null,
-            'status'      => 'active',
+            'status' => 'active',
         ], Arr::except($a, ['category', 'target'])));
 
         $objective->tasks()->attach(array_map(fn (Task $t) => $t->id, $tasks));
@@ -207,7 +207,7 @@ final class DemoBuilder
         $started = $a['started'] ?? ($pattern === '' ? 0 : strlen($pattern) - 1);
         $habit = $this->user->habits()->create(array_merge([
             'start_date' => $this->date(-$started),
-            'paused_at'  => ($a['paused'] ?? false) ? now() : null,
+            'paused_at' => ($a['paused'] ?? false) ? now() : null,
         ], Arr::except($a, ['started', 'paused'])));
 
         foreach ($this->patternDays($pattern) as $ago => $char) {
@@ -259,8 +259,8 @@ final class DemoBuilder
             $roll = mt_rand(1, 10);
             EnergyLevel::create([
                 'user_id' => $this->user->id,
-                'date'    => $this->date(-$ago),
-                'level'   => $roll <= 2 ? 'low' : ($roll >= 9 ? 'good' : 'normal'),
+                'date' => $this->date(-$ago),
+                'level' => $roll <= 2 ? 'low' : ($roll >= 9 ? 'good' : 'normal'),
             ]);
         }
     }
@@ -296,7 +296,7 @@ final class DemoBuilder
 
         return [
             'actual_difficulty' => self::DIFFICULTIES[max(0, min(4, $index + mt_rand(-1, 1)))],
-            'rating_source'     => 'asked',
+            'rating_source' => 'asked',
         ];
     }
 
@@ -312,12 +312,12 @@ final class DemoBuilder
             $isDone = $s['done'] ?? false;
             $done += $isDone ? 1 : 0;
             $task->subtasks()->create(array_merge([
-                'title'          => $s[0],
+                'title' => $s[0],
                 'estimated_time' => ($s[1] ?? 10) * 60,
-                'elapsed_time'   => $isDone ? ($s[1] ?? 10) * 60 : 0,
-                'completed'      => $isDone,
-                'completed_at'   => $isDone ? $completedAt : null,
-                'order'          => $i,
+                'elapsed_time' => $isDone ? ($s[1] ?? 10) * 60 : 0,
+                'completed' => $isDone,
+                'completed_at' => $isDone ? $completedAt : null,
+                'order' => $i,
             ], Arr::except($s, [0, 1, 'done'])));
         }
 

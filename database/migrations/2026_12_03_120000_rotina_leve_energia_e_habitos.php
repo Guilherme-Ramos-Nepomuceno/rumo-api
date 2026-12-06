@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * PRD-004, fases 3 e 4 (rotina leve).
@@ -36,14 +37,14 @@ return new class extends Migration
             $average = ($c->physical + $c->mental) / 2;
             $byDay["{$c->user_id}|{$c->date}"] = [
                 'user_id' => $c->user_id,
-                'date'    => $c->date,
-                'level'   => $average <= 2 ? 'low' : ($average >= 4 ? 'good' : 'normal'),
+                'date' => $c->date,
+                'level' => $average <= 2 ? 'low' : ($average >= 4 ? 'good' : 'normal'),
             ];
         }
         $now = now();
         foreach (array_chunk(array_values($byDay), 500) as $chunk) {
             DB::table('energy_levels')->insert(array_map(fn ($row) => $row + [
-                'id'         => (string) \Illuminate\Support\Str::uuid(),
+                'id' => (string) Str::uuid(),
                 'created_at' => $now,
                 'updated_at' => $now,
             ], $chunk));

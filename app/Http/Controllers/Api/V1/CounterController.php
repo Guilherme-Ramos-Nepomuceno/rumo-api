@@ -8,6 +8,7 @@ use App\Models\CounterEntry;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,7 @@ class CounterController extends Controller
     {
         $data = $request->validate([
             'from' => 'nullable|date_format:Y-m-d|required_with:to',
-            'to'   => 'nullable|date_format:Y-m-d|required_with:from|after_or_equal:from',
+            'to' => 'nullable|date_format:Y-m-d|required_with:from|after_or_equal:from',
         ]);
         if (isset($data['from']) && Carbon::parse($data['from'])->diffInDays(Carbon::parse($data['to'])) > self::MAX_RANGE_DAYS) {
             throw ValidationException::withMessages(['to' => 'Período longo demais.']);
@@ -44,7 +45,7 @@ class CounterController extends Controller
         $days = isset($data['from']) ? $this->dailyTotals($counters->pluck('id')->all(), $data['from'], $data['to']) : collect();
 
         return response()->json([
-            'data'    => $counters->map(fn (Counter $c) => $this->format($c, $days->get($c->id, collect())->all()))->values(),
+            'data' => $counters->map(fn (Counter $c) => $this->format($c, $days->get($c->id, collect())->all()))->values(),
             'presets' => collect(config('focus_areas.counters'))
                 ->map(fn ($p, $kind) => ['kind' => $kind, 'label' => $p['label'], 'description' => $p['description']])
                 ->values(),
@@ -77,8 +78,8 @@ class CounterController extends Controller
         $this->checkConfig($data);
 
         $counter = Counter::create($data + [
-            'user_id'  => $user->id,
-            'kind'     => 'custom',
+            'user_id' => $user->id,
+            'kind' => 'custom',
             'position' => self::nextPosition($user),
         ]);
 
@@ -91,7 +92,7 @@ class CounterController extends Controller
         Gate::authorize('update', $counter);
 
         $data = $request->validate($this->configRules($counter->allowedMeasures(), required: false) + [
-            'label'   => 'sometimes|string|max:60',
+            'label' => 'sometimes|string|max:60',
             'enabled' => 'sometimes|boolean',
         ]);
 
@@ -124,7 +125,7 @@ class CounterController extends Controller
         Gate::authorize('update', $counter);
 
         $data = $request->validate([
-            'date'   => 'required|date_format:Y-m-d',
+            'date' => 'required|date_format:Y-m-d',
             'amount' => ['required', 'integer', 'not_in:0', 'between:-'.self::MAX_AMOUNT.','.self::MAX_AMOUNT],
         ]);
         if ($counter->daily_goal === null) {
@@ -150,9 +151,9 @@ class CounterController extends Controller
     public static function createPreset(User $user, string $kind): Counter
     {
         return Counter::create([
-            'user_id'  => $user->id,
-            'kind'     => $kind,
-            'label'    => config("focus_areas.counters.{$kind}.label"),
+            'user_id' => $user->id,
+            'kind' => $kind,
+            'label' => config("focus_areas.counters.{$kind}.label"),
             'position' => self::nextPosition($user),
         ])->fresh();
     }
@@ -167,7 +168,7 @@ class CounterController extends Controller
         return Counter::where('user_id', $user->id)->orderBy('position')->orderBy('created_at')->get();
     }
 
-    /** @return \Illuminate\Support\Collection<string, \Illuminate\Support\Collection> por contador: [{date, total}] */
+    /** @return Collection<string, Collection> por contador: [{date, total}] */
     private function dailyTotals(array $ids, string $from, string $to)
     {
         if ($ids === []) {
@@ -183,7 +184,7 @@ class CounterController extends Controller
             ->get()
             ->groupBy('counter_id')
             ->map(fn ($rows) => $rows->map(fn ($r) => [
-                'date'  => substr((string) $r->date, 0, 10),
+                'date' => substr((string) $r->date, 0, 10),
                 'total' => (int) $r->total,
             ])->values());
     }
@@ -193,9 +194,9 @@ class CounterController extends Controller
         $presence = $required ? 'required' : 'sometimes';
 
         return [
-            'measure'    => [$presence, Rule::in($measures)],
+            'measure' => [$presence, Rule::in($measures)],
             'unit_label' => 'nullable|string|max:30',
-            'step'       => "{$presence}|integer|between:1,".self::MAX_AMOUNT,
+            'step' => "{$presence}|integer|between:1,".self::MAX_AMOUNT,
             'daily_goal' => "{$presence}|integer|between:1,".self::MAX_AMOUNT,
         ];
     }
@@ -223,18 +224,18 @@ class CounterController extends Controller
     private function format(Counter $c, array $days = []): array
     {
         return [
-            'id'          => $c->id,
-            'kind'        => $c->kind,
-            'label'       => $c->label,
+            'id' => $c->id,
+            'kind' => $c->kind,
+            'label' => $c->label,
             'description' => config("focus_areas.counters.{$c->kind}.description"),
-            'measures'    => $c->allowedMeasures(),
-            'measure'     => $c->measure,
-            'unit_label'  => $c->unit_label,
-            'step'        => $c->step,
-            'daily_goal'  => $c->daily_goal,
-            'configured'  => $c->daily_goal !== null,
-            'enabled'     => $c->enabled,
-            'days'        => $days,
+            'measures' => $c->allowedMeasures(),
+            'measure' => $c->measure,
+            'unit_label' => $c->unit_label,
+            'step' => $c->step,
+            'daily_goal' => $c->daily_goal,
+            'configured' => $c->daily_goal !== null,
+            'enabled' => $c->enabled,
+            'days' => $days,
         ];
     }
 }

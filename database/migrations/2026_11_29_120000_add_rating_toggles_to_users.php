@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
  * dificuldade e a satisfação. Ligadas por padrão (o comportamento de antes).
  * Desligar só esconde no app; as notas já gravadas continuam nas tarefas.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {

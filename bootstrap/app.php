@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\JwtAuthenticate;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,14 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'jwt.auth' => \App\Http\Middleware\JwtAuthenticate::class,
+            'jwt.auth' => JwtAuthenticate::class,
         ]);
         // Sem isto o Laravel roda o throttle antes do jwt.auth: os limitadores
         // por usuário ("account") não teriam usuário e virariam um limite
         // único compartilhado por todo mundo
         $middleware->prependToPriorityList(
-            before: \Illuminate\Routing\Middleware\ThrottleRequests::class,
-            prepend: \App\Http\Middleware\JwtAuthenticate::class,
+            before: ThrottleRequests::class,
+            prepend: JwtAuthenticate::class,
         );
         $middleware->redirectGuestsTo(fn () => null);
         // Atrás do balanceador do Render: TRUSTED_PROXIES=* faz o $request->ip()

@@ -17,7 +17,7 @@ class HabitCheckinController extends Controller
 
         $validated = $request->validate([
             'from' => 'nullable|date_format:Y-m-d',
-            'to'   => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d',
         ]);
 
         $checkins = $habit->checkins()
@@ -37,10 +37,10 @@ class HabitCheckinController extends Controller
         Gate::authorize('update', $habit);
 
         $data = $request->validate([
-            'date'                  => 'nullable|date_format:Y-m-d',
-            'version'               => ['required', Rule::in(HabitCheckin::VERSIONS)],
-            'quantity'              => 'nullable|numeric|min:0|max:100000',
-            'elapsed_seconds'       => 'nullable|integer|min:0|max:86400',
+            'date' => 'nullable|date_format:Y-m-d',
+            'version' => ['required', Rule::in(HabitCheckin::VERSIONS)],
+            'quantity' => 'nullable|numeric|min:0|max:100000',
+            'elapsed_seconds' => 'nullable|integer|min:0|max:86400',
         ]);
 
         $date = $data['date'] ?? now($this->userTimezone($request))->toDateString();
@@ -56,12 +56,12 @@ class HabitCheckinController extends Controller
     private function format(HabitCheckin $c): array
     {
         return [
-            'id'                    => $c->id,
-            'habit_id'              => $c->habit_id,
-            'date'                  => $c->date,
-            'version'               => $c->version,
-            'quantity'              => $c->quantity,
-            'elapsed_seconds'       => $c->elapsed_seconds,
+            'id' => $c->id,
+            'habit_id' => $c->habit_id,
+            'date' => $c->date,
+            'version' => $c->version,
+            'quantity' => $c->quantity,
+            'elapsed_seconds' => $c->elapsed_seconds,
         ];
     }
 }

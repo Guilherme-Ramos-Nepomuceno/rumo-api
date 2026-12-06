@@ -28,11 +28,11 @@ class FocusAreaController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            'areas'                 => 'required|array|min:1|max:6',
-            'areas.*'               => ['required', 'distinct', Rule::in(FocusAreaCatalog::keys())],
+            'areas' => 'required|array|min:1|max:6',
+            'areas.*' => ['required', 'distinct', Rule::in(FocusAreaCatalog::keys())],
             // Na primeira escolha, a pessoa pode desmarcar categorias sugeridas
-            'skip_categories'       => 'nullable|array|max:20',
-            'skip_categories.*'     => 'string|max:255',
+            'skip_categories' => 'nullable|array|max:20',
+            'skip_categories.*' => 'string|max:255',
         ]);
 
         $user = $request->user();
@@ -46,17 +46,17 @@ class FocusAreaController extends Controller
             $existing = Category::where(fn ($q) => $q->where('user_id', $user->id)->orWhere('is_system', true))->pluck('label')->all();
             foreach (FocusAreaCatalog::categoriesToCreate($added, $existing, $data['skip_categories'] ?? []) as $category) {
                 $created[] = $user->categories()->create([
-                    'label'    => $category['label'],
-                    'icon'     => $category['icon'],
+                    'label' => $category['label'],
+                    'icon' => $category['icon'],
                     'quadrant' => $category['quadrant'],
-                    'color'    => '#94a3b8', // a cor exibida é a do quadrante (ADR-008)
+                    'color' => '#94a3b8', // a cor exibida é a do quadrante (ADR-008)
                 ])->label;
             }
 
             $this->syncCounters($user, $before, $areas);
 
             $user->forceFill([
-                'focus_areas'  => $areas,
+                'focus_areas' => $areas,
                 'onboarded_at' => $user->onboarded_at ?? now(),
             ])->save();
         });
@@ -88,10 +88,10 @@ class FocusAreaController extends Controller
         $areas = FocusAreaCatalog::areasOf($user);
 
         return [
-            'areas'     => $user->focus_areas ? $areas : [],
-            'active'    => $areas,
+            'areas' => $user->focus_areas ? $areas : [],
+            'active' => $areas,
             'onboarded' => $user->onboarded_at !== null,
-            'catalog'   => FocusAreaCatalog::publicCatalog(),
+            'catalog' => FocusAreaCatalog::publicCatalog(),
         ];
     }
 }

@@ -13,9 +13,7 @@ class ProviderModels
 {
     public const CACHE_TTL_HOURS = 24;
 
-    public function __construct(private BreakdownClient $client)
-    {
-    }
+    public function __construct(private BreakdownClient $client) {}
 
     /**
      * @return array<int, string>

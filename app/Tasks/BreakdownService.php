@@ -22,9 +22,7 @@ class BreakdownService
 {
     public const MAX_MINUTES = 25;
 
-    public function __construct(private BreakdownClient $client)
-    {
-    }
+    public function __construct(private BreakdownClient $client) {}
 
     /**
      * @return array{source: string, limit_reached: bool, items: array<int, array<string, mixed>>, hint: ?array{factor: float, sample_size: int}}
@@ -151,7 +149,7 @@ class BreakdownService
 
     private function category(User $user, ?string $id): ?Category
     {
-        if (!$id) {
+        if (! $id) {
             return null;
         }
 
