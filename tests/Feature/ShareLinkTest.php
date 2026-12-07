@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/** Link público de compartilhamento (ADR-012, PRD-001 fase 6). */
+/** Link público de compartilhamento (ADR-012). */
 class ShareLinkTest extends TestCase
 {
     use RefreshDatabase;

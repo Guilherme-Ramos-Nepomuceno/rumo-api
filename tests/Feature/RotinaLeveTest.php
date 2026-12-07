@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Rotina leve (PRD-004, fases 3 e 4): energia do dia no lugar da Estamina e
+ * Rotina leve (ADR-016): energia do dia no lugar da Estamina e
  * hábito sem funil, ativo ou pausado, que não vira tarefa.
  */
 class RotinaLeveTest extends TestCase

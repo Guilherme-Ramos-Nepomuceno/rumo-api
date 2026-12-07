@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 
 /**
- * Avaliação ao concluir: se a pessoa dá a nota de dificuldade (PRD-002, fase
- * 2). Desde o PRD-004 (fase 1) não há preferência "a cada 3" nem nota
+ * Avaliação ao concluir: se a pessoa dá a nota de dificuldade (ADR-019).
+ * Desde a ADR-016 não há preferência "a cada 3" nem nota
  * lembrada, e desde a ADR-019 não há satisfação: o interruptor responde
  * "quero ser perguntado?". A coluna rate_satisfaction fica no banco, sem uso.
  */

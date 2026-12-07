@@ -3,7 +3,7 @@
 namespace App\Llm;
 
 /**
- * Contrato comum para provedores de LLM na decomposição de tarefas (PRD-002, seção 11).
+ * Contrato comum para provedores de LLM na decomposição de tarefas.
  */
 interface LlmClient
 {

@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Avaliação opcional ao concluir (PRD-001, fase 1).
+ * Avaliação opcional ao concluir.
  *
  * - rating_source diz de onde veio a nota: asked (a pessoa marcou) ou default (valor lembrado). Nulo = sem nota.
  * - users.rating_preference: always, sometimes (a cada 3 conclusões) ou never.

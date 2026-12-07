@@ -197,7 +197,7 @@ final class DemoBuilder
     // ── Hábitos ──────────────────────────────────────────────────────────────
 
     /**
-     * Hábito com check-ins (PRD-004, fase 4: ativo ou pausado, sem tarefa). $pattern
+     * Hábito com check-ins (ADR-016: ativo ou pausado, sem tarefa). $pattern
      * termina em hoje: "ssmxs." são seis dias, o último é hoje. 'paused' => true
      * cria o hábito pausado.
      */
@@ -252,7 +252,7 @@ final class DemoBuilder
         return $taps;
     }
 
-    /** Energia do dia (PRD-004, fase 3): a maioria normal, alguns dias de pouca ou boa; hoje ainda sem resposta. */
+    /** Energia do dia (ADR-016): a maioria normal, alguns dias de pouca ou boa; hoje ainda sem resposta. */
     public function energy(int $days): void
     {
         for ($ago = $days; $ago >= 1; $ago--) {
@@ -282,7 +282,7 @@ final class DemoBuilder
     }
 
     /**
-     * Avaliação do que aconteceu ao concluir (PRD-004, fase 1): sem notas
+     * Avaliação do que aconteceu ao concluir (ADR-016): sem notas
      * esperadas, e só a dificuldade (ADR-019). Parte das conclusões fica sem
      * nota, como quem pula a avaliação.
      */

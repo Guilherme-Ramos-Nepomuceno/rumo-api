@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * escala da dificuldade da tarefa. A satisfação saiu do app, mas as colunas
  * dela (tasks.actual_satisfaction, habit_checkins.actual_satisfaction e
  * users.rate_satisfaction) ficam no banco, sem leitura, como as notas
- * esperadas do PRD-004.
+ * esperadas (ADR-016).
  */
 return new class extends Migration
 {

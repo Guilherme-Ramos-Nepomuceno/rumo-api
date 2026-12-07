@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Energia do dia (PRD-004, fase 3): uma pergunta por dia, três respostas.
+ * Energia do dia (ADR-016): uma pergunta por dia, três respostas.
  * Substitui o check-in com físico e mental de manhã e à tarde, e a Estamina.
  */
 class EnergyController extends Controller

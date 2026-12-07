@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// PRD-001, fase 6 (ADR-012): link público, só de leitura, para uma tarefa, um
+// ADR-012: link público, só de leitura, para uma tarefa, um
 // treino ou um hábito. Um link ativo por item; desativar apaga a linha.
 return new class extends Migration
 {

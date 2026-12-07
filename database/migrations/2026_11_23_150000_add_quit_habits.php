@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// PRD-001, fase 5 (ADR-011): hábitos de construir e de largar, pelas quatro leis
+// ADR-011: hábitos de construir e de largar, pelas quatro leis
 // de Hábitos Atômicos, e o inventário de hábitos.
 return new class extends Migration
 {

@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Avaliações opcionais (PRD-002, fase 2): a pessoa escolhe se avalia a
+ * Avaliações opcionais (ADR-019): a pessoa escolhe se avalia a
  * dificuldade e a satisfação. Ligadas por padrão (o comportamento de antes).
  * Desligar só esconde no app; as notas já gravadas continuam nas tarefas.
  */

@@ -14,7 +14,7 @@ return new class extends Migration
         });
 
         Schema::table('habit_checkins', function (Blueprint $table) {
-            // Segundos cronometrados em hábitos do tipo Tempo (PRD-002, seção 10)
+            // Segundos cronometrados em hábitos do tipo Tempo
             $table->unsignedInteger('elapsed_seconds')->nullable()->after('quantity');
         });
     }

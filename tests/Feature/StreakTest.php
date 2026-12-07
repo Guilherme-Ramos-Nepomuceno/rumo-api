@@ -11,7 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Sequência do Início e das atividades recorrentes (PRD-002, seção 5). */
+/** Sequência do Início e das atividades recorrentes. */
 class StreakTest extends TestCase
 {
     use RefreshDatabase;

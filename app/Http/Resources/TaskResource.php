@@ -21,7 +21,7 @@ class TaskResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'status' => $this->status,
-            // Só a avaliação do que aconteceu (PRD-004, fase 1), e só a dificuldade
+            // Só a avaliação do que aconteceu (ADR-016), e só a dificuldade
             // (ADR-019): as notas esperadas e a satisfação ficam no banco, sem leitura
             'actual_difficulty' => $this->actual_difficulty,
             'rating_source' => $this->rating_source,

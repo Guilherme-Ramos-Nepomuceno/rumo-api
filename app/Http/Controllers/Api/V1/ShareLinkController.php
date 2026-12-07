@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Links públicos da própria pessoa (ADR-012, PRD-001 fase 6): ver o link ativo
+ * Links públicos da própria pessoa (ADR-012): ver o link ativo
  * de um item, criar (ou trocar) e desativar. A página pública fica no
  * PublicShareController.
  */

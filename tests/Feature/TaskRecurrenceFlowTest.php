@@ -30,7 +30,7 @@ class TaskRecurrenceFlowTest extends TestCase
         $this->assertSame(1, $user->tasks()->where('status', 'pending')->count());
     }
 
-    /** PRD-004, fase 1: sem notas esperadas, a série antiga não passa a dela para a próxima ocorrência. */
+    /** ADR-016: sem notas esperadas, a série antiga não passa a dela para a próxima ocorrência. */
     public function test_proxima_ocorrencia_nao_herda_nota_esperada_nem_avaliacao(): void
     {
         $user = User::factory()->create();
@@ -48,7 +48,7 @@ class TaskRecurrenceFlowTest extends TestCase
         $this->assertNull($next->actual_satisfaction);
     }
 
-    /** PRD-004, fase 1: a API ignora nota esperada enviada por um front antigo. */
+    /** ADR-016: a API ignora nota esperada enviada por um front antigo. */
     public function test_tarefa_criada_ignora_nota_esperada(): void
     {
         $user = User::factory()->create();

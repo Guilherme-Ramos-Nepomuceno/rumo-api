@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Avaliação ao concluir: só o interruptor da dificuldade (PRD-002 fase 2; PRD-004 fase 1; ADR-019). */
+/** Avaliação ao concluir: só o interruptor da dificuldade (ADR-016; ADR-019). */
 class RatingSettingsTest extends TestCase
 {
     use RefreshDatabase;

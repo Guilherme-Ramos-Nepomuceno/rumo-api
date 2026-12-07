@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Áreas de foco da pessoa (ADR-009, PRD-001 fase 3).
+ * Áreas de foco da pessoa (ADR-009).
  *
  * PUT recebe a lista inteira, na ordem: adicionar é mandar com a área nova,
  * remover é mandar sem ela. Área nova cria as categorias que faltam; área

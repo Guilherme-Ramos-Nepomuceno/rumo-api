@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * PRD-004, fases 3 e 4 (rotina leve).
+ * Rotina leve (ADR-016).
  *
  * - Energia: um nível por dia (pouca, normal, boa) no lugar dos dois check-ins
  *   com físico e mental. Os antigos viram o nível do dia; a tabela antiga fica

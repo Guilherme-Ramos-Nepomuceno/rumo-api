@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Sequência do Início e das atividades recorrentes (PRD-002, seção 5). A API
+ * Sequência do Início e das atividades recorrentes. A API
  * entrega os dados; a regra mora no front (lib/streak.ts), com teste.
  */
 class StreakController extends Controller

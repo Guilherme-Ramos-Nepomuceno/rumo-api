@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Busca e filtros do histórico na Agenda (PRD-002, seção 6): valem na página e nos totais. */
+/** Busca e filtros do histórico na Agenda: valem na página e nos totais. */
 class HistoryFilterTest extends TestCase
 {
     use RefreshDatabase;

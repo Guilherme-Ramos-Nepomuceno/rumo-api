@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Registro com ou sem tempo, e quantidade (PRD-001, fase 2; ADR-010).
+ * Registro com ou sem tempo, e quantidade (ADR-010).
  *
  * - tracks_time: a pessoa anota tempo (cronômetro e estimativa) ou não.
  * - quantity_target / quantity_unit / quantity_done: meta do dia ("8 copos") e o quanto já foi feito.

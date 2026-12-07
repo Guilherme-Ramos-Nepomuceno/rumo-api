@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-/** Revisão da semana ou do mês, com o que era a Performance (PRD-004, fase 2). */
+/** Revisão da semana ou do mês, com o que era a Performance (ADR-016). */
 class ReviewStatsTest extends TestCase
 {
     use RefreshDatabase;

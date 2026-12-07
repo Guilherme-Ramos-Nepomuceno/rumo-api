@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * PRD-004, fase 6: "Criar hábitos" e "Largar um hábito" viram a área "Hábitos".
+ * ADR-016: "Criar hábitos" e "Largar um hábito" viram a área "Hábitos".
  * Fica na posição da primeira das duas (a principal continua a principal) e não
  * se repete quando a pessoa tinha as duas.
  */

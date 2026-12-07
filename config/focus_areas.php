@@ -1,8 +1,8 @@
 <?php
 
 /*
-| Catálogo das áreas de foco (ADR-009, PRD-001 fase 3). Fonte única: o front lê
-| por GET /focus-areas. Uma área nova é uma entrada aqui. Desde o PRD-004
+| Catálogo das áreas de foco (ADR-009). Fonte única: o front lê
+| por GET /focus-areas. Uma área nova é uma entrada aqui. Desde o ADR-016
 | (fase 6), a área é só o pacote inicial: não esconde telas nem muda o Início.
 |
 | - categories: criadas ao escolher a área, com ícone e quadrante (ADR-008).
@@ -61,7 +61,7 @@ return [
             'system_categories' => ['Estudo'],
             'defaults' => ['tracks_time' => true],
         ],
-        // Criar e largar viraram uma área só (PRD-004, fase 6): a direção é escolhida
+        // Criar e largar viraram uma área só (ADR-016): a direção é escolhida
         // ao criar cada hábito
         'habits' => [
             'label' => 'Hábitos',

@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 /**
  * Regras do catálogo de áreas de foco (ADR-009). O catálogo é config/focus_areas.php.
- * Desde o PRD-004 (fase 6), a área é só o pacote inicial: não esconde telas.
+ * Desde o ADR-016, a área é só o pacote inicial: não esconde telas.
  */
 final class FocusAreaCatalog
 {

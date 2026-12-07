@@ -34,7 +34,7 @@ class TaskRecurrenceService
      */
     public function handleRecurrence(Task $task, ?string $timezone = null): ?Task
     {
-        // Hábito não vira mais tarefa (PRD-004, fase 4): uma tarefa antiga de hábito
+        // Hábito não vira mais tarefa (ADR-016): uma tarefa antiga de hábito
         // termina e não gera a próxima ocorrência
         if (! $task->is_periodic || ! $task->periodic_unit || ! $task->periodic_value || $task->habit_id) {
             return null;
@@ -61,7 +61,7 @@ class TaskRecurrenceService
         }
 
         // Todas as ocorrências levam o id da primeira: é a série da sequência
-        // por atividade recorrente (PRD-002, seção 5). O clone copia o campo.
+        // por atividade recorrente. O clone copia o campo.
         if (! $task->series_id) {
             $task->forceFill(['series_id' => $task->id])->save();
         }
@@ -77,13 +77,13 @@ class TaskRecurrenceService
             // Saiu do app (ADR-019), mas a coluna existe: a ocorrência antiga não passa a dela adiante
             'actual_satisfaction',
             'rating_source',
-            // Sem notas esperadas (PRD-004, fase 1): a série antiga não passa a dela adiante
+            // Sem notas esperadas (ADR-016): a série antiga não passa a dela adiante
             'expected_difficulty',
             'expected_satisfaction',
             'active_started_at',
             'quantity_done',
             'comments',
-            // Sem quantidade na tarefa (PRD-004, fase 5): a próxima ocorrência é uma tarefa comum
+            // Sem quantidade na tarefa (ADR-016): a próxima ocorrência é uma tarefa comum
             'quantity_target',
             'quantity_unit',
         ]);

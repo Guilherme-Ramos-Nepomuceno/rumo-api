@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-/** Registro com ou sem tempo, e quantidade (PRD-001, fase 2; ADR-010). */
+/** Registro com ou sem tempo, e quantidade (ADR-010). */
 class TrackingModeTest extends TestCase
 {
     use RefreshDatabase;
@@ -51,7 +51,7 @@ class TrackingModeTest extends TestCase
 
     public function test_tarefa_sem_tempo_nao_aceita_mais_quantidade(): void
     {
-        // Sem quantidade na tarefa (PRD-004, fase 5): contar é do contador ou do hábito
+        // Sem quantidade na tarefa (ADR-016): contar é do contador ou do hábito
         $this->actingAsJwt($this->eu)
             ->postJson('/api/v1/tasks', [
                 'title' => 'Beber água',

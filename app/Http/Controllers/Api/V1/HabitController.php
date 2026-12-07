@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Hábitos sem funil (PRD-004, fase 4): o hábito nasce ativo e pode ser pausado.
+ * Hábitos sem funil (ADR-016): o hábito nasce ativo e pode ser pausado.
  * Sem estágios, questionário, graduação nem vagas, e sem virar tarefa: o
  * registro é o check-in do hábito, que o Início mostra em "Hábitos de hoje".
  */

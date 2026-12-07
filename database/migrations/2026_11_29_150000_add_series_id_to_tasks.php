@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Série de uma tarefa periódica (PRD-002, seção 5): todas as ocorrências
+ * Série de uma tarefa periódica: todas as ocorrências
  * levam o id da primeira, para a sequência de cada atividade recorrente ser
  * contada sobre as ocorrências dela.
  *

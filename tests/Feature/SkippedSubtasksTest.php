@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Etapas não feitas ao concluir (PRD-001, fase 4). */
+/** Etapas não feitas ao concluir. */
 class SkippedSubtasksTest extends TestCase
 {
     use RefreshDatabase;

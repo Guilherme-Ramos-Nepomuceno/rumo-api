@@ -3,7 +3,7 @@
 return [
 
     /*
-    | Decomposição de tarefas por LLM (fase 4b + PRD-002 fase 8).
+    | Decomposição de tarefas por LLM.
     | A chave e o modelo são escolhidos por cada pessoa na tela de configurações.
     */
     'llm' => [

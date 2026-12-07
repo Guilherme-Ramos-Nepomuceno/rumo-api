@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Áreas de foco (ADR-009, PRD-001 fase 3). */
+/** Áreas de foco (ADR-009). */
 class FocusAreaTest extends TestCase
 {
     use RefreshDatabase;
@@ -43,7 +43,7 @@ class FocusAreaTest extends TestCase
             ->assertJsonPath('onboarded', false)
             ->assertJsonPath('areas', [])
             ->assertJsonPath('active', ['general'])
-            // Cinco áreas: "Criar hábitos" e "Largar um hábito" viraram "Hábitos" (PRD-004, fase 6)
+            // Cinco áreas: "Criar hábitos" e "Largar um hábito" viraram "Hábitos" (ADR-016)
             ->assertJsonCount(5, 'catalog')
             ->assertJsonMissingPath('modules')
             ->assertJsonMissingPath('catalog.0.modules')
@@ -162,7 +162,7 @@ class FocusAreaTest extends TestCase
 
     public function test_campos_por_area_nao_sao_mais_aceitos_e_o_gravado_fica(): void
     {
-        // PRD-004, fase 6: o formulário é o mesmo para qualquer área
+        // ADR-016: o formulário é o mesmo para qualquer área
         $criada = $this->actingAsJwt($this->nova)
             ->postJson('/api/v1/tasks', [
                 'title' => 'Relatório mensal',

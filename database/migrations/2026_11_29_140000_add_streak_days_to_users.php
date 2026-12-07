@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Dias que contam na sequência do Início (PRD-002, seção 5): "weekdays"
+ * Dias que contam na sequência do Início: "weekdays"
  * (segunda a sexta), "mon_sat" ou "all". Vazio segue o padrão das áreas de
  * foco: segunda a sexta para quem escolheu só Trabalho, todos os dias para os demais.
  */

@@ -61,7 +61,7 @@ class TaskController extends Controller
             'start_date' => 'nullable|date_format:Y-m-d',
             'end_date' => 'nullable|date_format:Y-m-d',
             'page' => 'nullable|integer|min:1',
-            // Busca e filtros da Agenda (PRD-002, seção 6): valem para a página e para os totais
+            // Busca e filtros da Agenda: valem para a página e para os totais
             'q' => 'nullable|string|max:100',
             'category_id' => 'nullable|string|max:255',
             'quadrant' => ['nullable', Rule::in(Category::QUADRANTS)],
@@ -116,7 +116,7 @@ class TaskController extends Controller
             'start_time' => 'nullable|string',
             'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
-            // Sem notas esperadas (PRD-004, fase 1): só a avaliação do que aconteceu
+            // Sem notas esperadas (ADR-016): só a avaliação do que aconteceu
             'is_periodic' => 'boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
@@ -124,10 +124,10 @@ class TaskController extends Controller
             'periodic_weekdays' => 'nullable|array|max:7',
             'periodic_weekdays.*' => 'integer|between:0,6|distinct',
             'tracks_time' => 'nullable|boolean',
-            // Sem quantidade na tarefa (PRD-004, fase 5): contar é do contador ou do hábito
-            // Comentário de quem concluiu (PRD-001, fase 4)
+            // Sem quantidade na tarefa (ADR-016): contar é do contador ou do hábito
+            // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            // Sem campos por área (PRD-004, fase 6): entregável, destinatário, matéria
+            // Sem campos por área (ADR-016): entregável, destinatário, matéria
             // e exercício não são mais aceitos; o que já foi gravado fica no banco
             // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
@@ -194,9 +194,9 @@ class TaskController extends Controller
             'periodic_weekdays.*' => 'integer|between:0,6|distinct',
             'current_subtask_index' => 'nullable|integer',
             'tracks_time' => 'nullable|boolean',
-            // Comentário de quem concluiu (PRD-001, fase 4)
+            // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            // Sem campos por área (PRD-004, fase 6): entregável, destinatário, matéria
+            // Sem campos por área (ADR-016): entregável, destinatário, matéria
             // e exercício não são mais aceitos; o que já foi gravado fica no banco
             // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
@@ -207,7 +207,7 @@ class TaskController extends Controller
             'subtasks.*.optimistic_time' => 'nullable|integer|min:1',
             'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
             'subtasks.*.completed' => 'boolean',
-            // Etapa que a pessoa disse não ter feito ao concluir (PRD-001, fase 4)
+            // Etapa que a pessoa disse não ter feito ao concluir
             'subtasks.*.skipped' => 'boolean',
             // Dificuldade sentida na etapa, opcional (ADR-019)
             'subtasks.*.difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
@@ -320,10 +320,10 @@ class TaskController extends Controller
         Gate::authorize('update', $task);
 
         $data = $request->validate([
-            // Avaliação opcional (PRD-001): concluir sem avaliar grava nulo. Só a dificuldade (ADR-019)
+            // Avaliação opcional: concluir sem avaliar grava nulo. Só a dificuldade (ADR-019)
             'actual_difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
             'rating_source' => 'nullable|in:asked,default',
-            // Etapas não feitas (PRD-001, fase 4): ficam como não feitas
+            // Etapas não feitas: ficam como não feitas
             'skipped_subtasks' => 'nullable|array',
             'skipped_subtasks.*' => 'uuid',
         ]);

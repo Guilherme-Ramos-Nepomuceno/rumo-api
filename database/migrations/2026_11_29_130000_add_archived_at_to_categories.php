@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Categoria arquivada (PRD-002, fase 3): some dos seletores, mas continua
+ * Categoria arquivada: some dos seletores, mas continua
  * existindo para o histórico e os relatórios mostrarem o nome dela.
  *
  * Água e Leitura deixam de ser categoria e ficam só como contadores (ADR-013):

@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Hábito ativo, sem funil (PRD-004, fase 4).
+ * Hábito ativo, sem funil (ADR-016).
  *
  * @extends Factory<Habit>
  */

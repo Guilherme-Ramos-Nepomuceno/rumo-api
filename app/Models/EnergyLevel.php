@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A energia do dia (PRD-004, fase 3): uma resposta, pouca, normal ou boa.
+ * A energia do dia (ADR-016): uma resposta, pouca, normal ou boa.
  * Linguagem neutra (ADR-003). Com pouca, os hábitos sugerem a versão mínima.
  */
 class EnergyLevel extends Model

@@ -18,7 +18,7 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 O coração do sistema. As tarefas são sincronizadas em background pelo frontend.
 
 ### Regras de Negócio
-- A avaliação ao concluir é opcional (PRD-001) e só tem a dificuldade (ADR-019): `actual_difficulty` pode ir nulo, tanto no `PUT /tasks/{uuid}` quanto no `/complete`. `actual_satisfaction` não é mais aceito nem devolvido; a coluna fica no banco, sem leitura. `rating_source` diz de onde veio a nota: `asked` (a pessoa marcou) ou nulo (sem nota). `default` só existe em registros antigos: a nota lembrada saiu (ADR-016).
+- A avaliação ao concluir é opcional e só tem a dificuldade (ADR-019): `actual_difficulty` pode ir nulo, tanto no `PUT /tasks/{uuid}` quanto no `/complete`. `actual_satisfaction` não é mais aceito nem devolvido; a coluna fica no banco, sem leitura. `rating_source` diz de onde veio a nota: `asked` (a pessoa marcou) ou nulo (sem nota). `default` só existe em registros antigos: a nota lembrada saiu (ADR-016).
 - Cada etapa pode ter a dificuldade sentida (`subtasks.*.difficulty`, mesma escala da tarefa, opcional), enviada na lista de etapas do `PUT /tasks/{uuid}` (ADR-019). Sem a chave, a nota já gravada fica. A próxima ocorrência de uma tarefa periódica não herda a nota das etapas.
 - Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
 - `PUT /tasks/{uuid}` com `subtasks`: a lista é a inteira. A que saiu é apagada; `id` que existe na tarefa é atualizado; `id` que não existe nela (o front gera no navegador) ou sem `id` é **criado**. O `id` enviado é mantido se estiver livre, para um reenvio não duplicar.
@@ -39,11 +39,11 @@ DELETE /api/v1/tasks
 
 ## Áreas de foco (ADR-009, ADR-016)
 
-- Catálogo em `config/focus_areas.php` (categorias, categorias do sistema, contadores e padrões de cada área); regras em `App\FocusAreas\FocusAreaCatalog`. A área é só o pacote inicial: não esconde telas nem acrescenta campos (PRD-004, fase 6). "Criar hábitos" e "Largar um hábito" viraram `habits` (migração `junta_areas_de_habito`).
+- Catálogo em `config/focus_areas.php` (categorias, categorias do sistema, contadores e padrões de cada área); regras em `App\FocusAreas\FocusAreaCatalog`. A área é só o pacote inicial: não esconde telas nem acrescenta campos (ADR-016). "Criar hábitos" e "Largar um hábito" viraram `habits` (migração `junta_areas_de_habito`).
 - `GET /focus-areas`: `{ areas, active, onboarded, catalog }`. `areas` vazia vale Geral.
 - `PUT /focus-areas` (`{ "areas": ["health", "work"], "skip_categories": ["Sono"] }`): grava a lista inteira, na ordem. Área nova cria as categorias e os contadores que faltam (comparando sem acento nem maiúsculas); área removida desliga o contador que nenhuma outra área usa. A primeira escolha marca `onboarded_at`. Devolve também `created_categories`.
 - `Category::visibleTo`: "Outros" sempre; as demais categorias do sistema só com a área delas, com Geral ou quando a pessoa tem tarefa nelas.
-- Os campos por área (`deliverable`, `recipient_name`, `recipient_email`, `tags`; nas subtarefas `sets`, `reps`, `load`) não são mais aceitos na criação nem na edição. O que já foi gravado continua no `TaskResource` e no link público até a fase 8 do PRD-004; a edição sem eles não apaga nada (`FocusAreaTest`).
+- Os campos por área (`deliverable`, `recipient_name`, `recipient_email`, `tags`; nas subtarefas `sets`, `reps`, `load`) não são mais aceitos na criação nem na edição. O que já foi gravado continua no `TaskResource` e no link público até a limpeza que a ADR-016 deixa para depois; a edição sem eles não apaga nada (`FocusAreaTest`).
 
 ---
 
@@ -63,7 +63,7 @@ DELETE /api/v1/tasks
 
 ---
 
-## Etapa não feita (PRD-001, fase 4)
+## Etapa não feita
 
 - `subtasks.skipped`: a pessoa disse, ao concluir, que não fez a etapa (ex.: um exercício do treino).
 - `PUT /tasks/{uuid}` com `status: completed` aceita `subtasks.*.skipped`; `POST /tasks/{uuid}/complete` aceita `skipped_subtasks` (lista de ids, só da própria tarefa).
@@ -83,7 +83,7 @@ DELETE /api/v1/tasks
 
 Só a dificuldade real, opcional (ADR-016, ADR-019): as esperadas, a preferência "a cada 3", a nota lembrada e a satisfação saíram.
 
-- `GET /settings/rating`: `{ rate_difficulty }`. `PUT /settings/rating` com `rate_difficulty` (obrigatório); vem ligada por padrão (PRD-002, fase 2). Desligar não apaga nota nenhuma. `rate_satisfaction` não é mais aceito.
+- `GET /settings/rating`: `{ rate_difficulty }`. `PUT /settings/rating` com `rate_difficulty` (obrigatório); vem ligada por padrão (ADR-019). Desligar não apaga nota nenhuma. `rate_satisfaction` não é mais aceito.
 - `GET /stats/review?period=week|month` (com `week=AAAA-Www` ou `month=AAAA-MM`): os números do período e do anterior, as tarefas concluídas com estimativa, tempo e notas reais, o total de cada contador e os dias de pouca energia. A Revisão calcula as seções no front.
 
 ---
@@ -106,11 +106,11 @@ Permite organizar as tarefas por etiquetas coloridas.
 ### Regras de Negócio
 - Categorias com `is_system = true` não podem ser deletadas.
 - Usuários podem criar categorias personalizadas que serão mescladas na listagem geral.
-- Categoria arquivada (`archived_at`) continua na listagem com `archived: true`: o front a tira dos seletores, mas o histórico segue mostrando o nome. Água e Leitura foram arquivadas na migração da fase 3 do PRD-002, porque viraram contadores (ADR-013).
+- Categoria arquivada (`archived_at`) continua na listagem com `archived: true`: o front a tira dos seletores, mas o histórico segue mostrando o nome. Água e Leitura foram arquivadas por uma migração, porque viraram contadores (ADR-013).
 
 ---
 
-## Sequência (PRD-002, seção 5)
+## Sequência
 
 - `GET/PUT /settings/streak` (`{ "streak_days": "weekdays" | "mon_sat" | "all" }`): dias que contam na sequência do Início. Sem escolha, vale o padrão das áreas de foco: `weekdays` para quem escolheu só Trabalho, `all` para os demais (`App\Streak\StreakDays`).
 - `GET /stats/streak`: `streak_days`, `days` (dias no fuso da pessoa com ao menos uma conclusão de tarefa ou hábito feito, até 400 dias atrás) e `recurring` (para cada tarefa periódica ativa, as ocorrências da série com `due` e `completed_at`, da mais recente para a mais antiga). A regra da sequência fica no front (`lib/streak.ts`).

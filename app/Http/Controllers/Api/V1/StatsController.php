@@ -58,7 +58,7 @@ class StatsController extends Controller
     }
 
     /**
-     * Revisão da semana ou do mês (PRD-004, fase 2): o que a Revisão e a antiga
+     * Revisão da semana ou do mês (ADR-016): o que a Revisão e a antiga
      * Performance mostravam, num período só, no fuso da pessoa. Traz as tarefas
      * concluídas com a estimativa e as notas do que aconteceu, para o front
      * calcular "Seus tempos" e "Como foi", e o total de cada contador ligado.
@@ -125,7 +125,7 @@ class StatsController extends Controller
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->whereIn('version', HabitCheckin::DONE_VERSIONS)
                 ->count(),
-            // Energia do dia (PRD-004, fase 3): quantos dias a pessoa disse ter pouca
+            // Energia do dia (ADR-016): quantos dias a pessoa disse ter pouca
             'low_energy_days' => $user->energyLevels()
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->where('level', 'low')

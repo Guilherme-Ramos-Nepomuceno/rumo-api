@@ -173,7 +173,7 @@ class TaskRecurrenceServiceTest extends TestCase
 
         $next = $this->service->handleRecurrence($task);
 
-        // A primeira ocorrência vira a série (PRD-002, seção 5); nada mais muda nela
+        // A primeira ocorrência vira a série; nada mais muda nela
         $depois = $task->fresh()->getAttributes();
         $this->assertSame($task->id, $depois['series_id']);
         $this->assertSame($task->id, $next->series_id);
@@ -193,7 +193,7 @@ class TaskRecurrenceServiceTest extends TestCase
 
         $next = $this->service->handleRecurrence($task)->fresh();
 
-        // Sem notas esperadas (PRD-004, fase 1): a da série antiga não passa adiante.
+        // Sem notas esperadas (ADR-016): a da série antiga não passa adiante.
         $this->assertNull($next->expected_difficulty);
         $this->assertNull($next->expected_satisfaction);
 

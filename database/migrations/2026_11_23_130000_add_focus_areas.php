@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Áreas de foco (ADR-009, PRD-001 fase 3).
+ * Áreas de foco (ADR-009).
  *
  * - users.focus_areas: lista ordenada de áreas; nula ou vazia vale como Geral.
  * - users.onboarded_at: quando a pessoa escolheu (ou pulou) a primeira área.

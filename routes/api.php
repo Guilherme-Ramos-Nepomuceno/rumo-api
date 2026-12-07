@@ -63,7 +63,7 @@ Route::prefix('v1')->group(function () {
         // Stats
         Route::get('/stats/activity', [StatsController::class, 'activity']);
         Route::get('/stats/estimation-patterns', [StatsController::class, 'estimationPatterns']);
-        // Revisão da semana ou do mês, com o que era a Performance (PRD-004, fase 2)
+        // Revisão da semana ou do mês, com o que era a Performance (ADR-016)
         Route::get('/stats/review', [StatsController::class, 'review']);
         Route::get('/stats/streak', [StreakController::class, 'show']);
 
@@ -82,12 +82,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/categories/{category}/merge', [CategoryController::class, 'merge']);
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
-        // Hábitos sem funil (PRD-004, fase 4): ativo ou pausado, e o check-in do dia
+        // Hábitos sem funil (ADR-016): ativo ou pausado, e o check-in do dia
         Route::apiResource('habits', HabitController::class);
         Route::get('/habits/{habit}/checkins', [HabitCheckinController::class, 'index']);
         Route::post('/habits/{habit}/checkins', [HabitCheckinController::class, 'store']);
 
-        // Energia do dia: uma pergunta, três respostas (PRD-004, fase 3)
+        // Energia do dia: uma pergunta, três respostas (ADR-016)
         Route::get('/energy', [EnergyController::class, 'index']);
         Route::put('/energy', [EnergyController::class, 'update']);
 
@@ -98,13 +98,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/settings/llm', [LlmSettingsController::class, 'show']);
         Route::put('/settings/llm', [LlmSettingsController::class, 'update']);
 
-        // Avaliação ao concluir: quais notas a pessoa dá (PRD-002 fase 2; PRD-004 fase 1)
+        // Avaliação ao concluir: quais notas a pessoa dá (ADR-019; ADR-016)
         Route::get('/settings/rating', [RatingController::class, 'preference']);
         Route::put('/settings/rating', [RatingController::class, 'updatePreference']);
         Route::get('/settings/streak', [StreakController::class, 'settings']);
         Route::put('/settings/streak', [StreakController::class, 'updateSettings']);
 
-        // Áreas de foco (ADR-009, PRD-001 fase 3)
+        // Áreas de foco (ADR-009)
         Route::get('/focus-areas', [FocusAreaController::class, 'show']);
         Route::put('/focus-areas', [FocusAreaController::class, 'update']);
 
@@ -115,7 +115,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/counters/{counter}', [CounterController::class, 'destroy']);
         Route::post('/counters/{counter}/entries', [CounterController::class, 'addEntry']);
 
-        // Links públicos da própria pessoa (ADR-012, PRD-001 fase 6)
+        // Links públicos da própria pessoa (ADR-012)
         Route::get('/share-links', [ShareLinkController::class, 'show']);
         Route::post('/share-links', [ShareLinkController::class, 'store']);
         Route::delete('/share-links/{shareLink}', [ShareLinkController::class, 'destroy']);

@@ -14,12 +14,12 @@ class Habit extends Model
     use HasFactory, HasUuids, SoftDeletes;
 
     // Igual ao default do banco, para valer já no model recém-criado. O estágio
-    // não é mais lido (PRD-004); o hábito novo nasce em prática.
+    // não é mais lido (ADR-016); o hábito novo nasce em prática.
     protected $attributes = [
         'stage' => 'acting',
     ];
 
-    // Hábitos sem funil (PRD-004, fase 4): as colunas do funil (estágio, importância,
+    // Hábitos sem funil (ADR-016): as colunas do funil (estágio, importância,
     // questionário...) ficam no banco, sem leitura nem escrita, até a limpeza
     // depois do piloto.
     protected $fillable = [
