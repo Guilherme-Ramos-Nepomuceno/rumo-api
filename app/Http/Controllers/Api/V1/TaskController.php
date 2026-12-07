@@ -110,13 +110,11 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'nullable|in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string',
-            'habit_id' => ['nullable', 'uuid', $this->habitoProprio($request)],
             'start_date' => 'required|date',
             'end_date' => 'required|date',
             'start_time' => 'nullable|string',
             'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
-            // Sem notas esperadas (ADR-016): só a avaliação do que aconteceu
             'is_periodic' => 'boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
@@ -124,18 +122,12 @@ class TaskController extends Controller
             'periodic_weekdays' => 'nullable|array|max:7',
             'periodic_weekdays.*' => 'integer|between:0,6|distinct',
             'tracks_time' => 'nullable|boolean',
-            // Sem quantidade na tarefa (ADR-016): contar é do contador ou do hábito
             // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            // Sem campos por área (ADR-016): entregável, destinatário, matéria
-            // e exercício não são mais aceitos; o que já foi gravado fica no banco
-            // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
             'subtasks.*.title' => 'required|string',
             'subtasks.*.estimated_time' => 'required|integer',
             'subtasks.*.done_criteria' => 'nullable|string|max:500',
-            'subtasks.*.optimistic_time' => 'nullable|integer|min:1',
-            'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
         ]);
 
         $data['category_id'] = Category::resolveId($data['category_id'] ?? null);
@@ -174,7 +166,6 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string', // Flexível
-            'habit_id' => ['nullable', 'uuid', $this->habitoProprio($request)],
             'progress' => 'integer|min:0|max:100',
             // Só a dificuldade (ADR-019): a satisfação não é mais aceita
             'actual_difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
@@ -196,16 +187,11 @@ class TaskController extends Controller
             'tracks_time' => 'nullable|boolean',
             // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            // Sem campos por área (ADR-016): entregável, destinatário, matéria
-            // e exercício não são mais aceitos; o que já foi gravado fica no banco
-            // até a fase 8 e a atualização parcial não mexe nele.
             'subtasks' => 'nullable|array',
             'subtasks.*.id' => 'nullable|uuid',
             'subtasks.*.title' => 'required|string',
             'subtasks.*.estimated_time' => 'required|integer',
             'subtasks.*.done_criteria' => 'nullable|string|max:500',
-            'subtasks.*.optimistic_time' => 'nullable|integer|min:1',
-            'subtasks.*.pessimistic_time' => 'nullable|integer|min:1',
             'subtasks.*.completed' => 'boolean',
             // Etapa que a pessoa disse não ter feito ao concluir
             'subtasks.*.skipped' => 'boolean',
@@ -407,15 +393,5 @@ class TaskController extends Controller
         $request->user()->tasks()->delete();
 
         return response()->json(['message' => 'All tasks cleared successfully'], 200);
-    }
-
-    /**
-     * Só dá para vincular a tarefa a um hábito do próprio usuário, e que não foi excluído.
-     */
-    private function habitoProprio(Request $request)
-    {
-        return Rule::exists('habits', 'id')
-            ->where('user_id', $request->user()->id)
-            ->whereNull('deleted_at');
     }
 }

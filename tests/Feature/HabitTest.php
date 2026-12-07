@@ -88,8 +88,6 @@ class HabitTest extends TestCase
             ->assertCreated()
             ->assertJsonMissingPath('actual_satisfaction')
             ->assertJsonMissingPath('rating_source');
-
-        $this->assertDatabaseHas('habit_checkins', ['habit_id' => $habito->id, 'actual_satisfaction' => null, 'rating_source' => null]);
     }
 
     public function test_listagem_de_checkins_filtra_pelo_periodo(): void
@@ -105,23 +103,6 @@ class HabitTest extends TestCase
             ->json())->pluck('date');
 
         $this->assertEquals(['2026-11-01', '2026-10-31'], $datas->all());
-    }
-
-    public function test_tarefa_pode_ser_vinculada_ao_habito(): void
-    {
-        $habito = Habit::factory()->for($this->eu)->create();
-
-        $id = $this->actingAsJwt($this->eu)->postJson('/api/v1/tasks', [
-            'title' => 'Caminhar 15 minutos',
-            'start_date' => '2026-11-09',
-            'end_date' => '2026-11-09',
-            'is_periodic' => true,
-            'periodic_value' => 1,
-            'periodic_unit' => 'days',
-            'habit_id' => $habito->id,
-        ])->assertCreated()->assertJsonPath('data.habit_id', $habito->id)->json('data.id');
-
-        $this->assertSame($habito->id, Task::find($id)->habit_id);
     }
 
     // Sem hábito de largar (ADR-018): todo hábito é de construir
@@ -144,6 +125,9 @@ class HabitTest extends TestCase
 
     public function test_migracao_apaga_os_habitos_de_largar_e_mantem_os_de_construir(): void
     {
+        // A limpeza do banco veio depois e apagou tasks.habit_id, que esta migração usa
+        $limpeza = require database_path('migrations/2026_12_07_120000_limpeza_do_banco.php');
+        $limpeza->down();
         $migration = require database_path('migrations/2026_12_06_120000_remove_habitos_de_largar.php');
         $migration->down();
 
@@ -165,5 +149,7 @@ class HabitTest extends TestCase
         $this->assertNull(Task::find($tarefa->id)->habit_id);
         $this->assertFalse(Schema::hasColumn('habits', 'direction'));
         $this->assertFalse(Schema::hasColumn('habit_checkins', 'cue_place'));
+
+        $limpeza->up();
     }
 }

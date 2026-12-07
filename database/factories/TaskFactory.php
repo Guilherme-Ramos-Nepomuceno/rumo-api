@@ -21,8 +21,6 @@ class TaskFactory extends Factory
             'title' => fake()->sentence(3),
             'description' => fake()->optional()->sentence(),
             'status' => 'pending',
-            'expected_difficulty' => 'medium',
-            'expected_satisfaction' => 3,
             'progress' => 0,
             'order' => 0,
             'start_date' => $start,

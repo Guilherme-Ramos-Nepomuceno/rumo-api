@@ -160,10 +160,10 @@ class FocusAreaTest extends TestCase
             ->assertJsonPath('active', ['general']);
     }
 
-    public function test_campos_por_area_nao_sao_mais_aceitos_e_o_gravado_fica(): void
+    public function test_campos_por_area_nao_existem_mais(): void
     {
-        // ADR-016: o formulário é o mesmo para qualquer área
-        $criada = $this->actingAsJwt($this->nova)
+        // ADR-016: o formulário é o mesmo para qualquer área; os campos foram apagados do banco
+        $this->actingAsJwt($this->nova)
             ->postJson('/api/v1/tasks', [
                 'title' => 'Relatório mensal',
                 'start_date' => '2026-11-23',
@@ -174,26 +174,10 @@ class FocusAreaTest extends TestCase
                 'subtasks' => [['title' => 'Supino', 'estimated_time' => 0, 'sets' => 3, 'load' => '20 kg']],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.deliverable', null)
-            ->assertJsonPath('data.recipient_email', null)
-            ->assertJsonPath('data.subtasks.0.sets', null)
-            ->json('data');
-
-        // Tarefa antiga com os campos: editar sem eles não apaga o que já estava gravado
-        $task = Task::findOrFail($criada['id']);
-        $task->forceFill(['deliverable' => 'PDF', 'tags' => ['Inglês']])->save();
-        $task->subtasks()->first()->forceFill(['sets' => 3])->save();
-
-        $this->actingAsJwt($this->nova)
-            ->putJson("/api/v1/tasks/{$task->id}", [
-                'title' => 'Relatório de dezembro',
-                'deliverable' => null,
-                'subtasks' => [['id' => $criada['subtasks'][0]['id'], 'title' => 'Supino', 'estimated_time' => 0]],
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.deliverable', 'PDF')
-            ->assertJsonPath('data.tags', ['Inglês'])
-            ->assertJsonPath('data.subtasks.0.sets', 3);
+            ->assertJsonMissingPath('data.deliverable')
+            ->assertJsonMissingPath('data.recipient_email')
+            ->assertJsonMissingPath('data.tags')
+            ->assertJsonMissingPath('data.subtasks.0.sets');
     }
 
     public function test_categorias_a_criar_comparam_sem_acento(): void

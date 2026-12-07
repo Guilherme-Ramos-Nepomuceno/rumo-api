@@ -94,19 +94,5 @@ class StepDifficultyTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.actual_difficulty', 'hard')
             ->assertJsonMissingPath('data.actual_satisfaction');
-
-        $this->assertNull($this->tarefa->fresh()->actual_satisfaction);
-    }
-
-    public function test_satisfacao_gravada_antes_fica_no_banco_sem_aparecer(): void
-    {
-        $antiga = Task::factory()->completed()->create(['user_id' => $this->eu->id, 'category_id' => null, 'actual_satisfaction' => 4]);
-
-        $this->actingAsJwt($this->eu)->getJson('/api/v1/tasks/history')
-            ->assertOk()
-            ->assertJsonMissingPath('data.0.actual_satisfaction')
-            ->assertJsonMissingPath('stats.avg_satisfaction');
-
-        $this->assertSame(4, (int) $antiga->fresh()->actual_satisfaction);
     }
 }

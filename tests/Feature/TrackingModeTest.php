@@ -44,11 +44,6 @@ class TrackingModeTest extends TestCase
         ], $overrides));
     }
 
-    private function agua(array $overrides = []): Task
-    {
-        return $this->tarefa(array_merge(['title' => 'Beber água', 'tracks_time' => false, 'quantity_target' => 8, 'quantity_unit' => 'copos'], $overrides));
-    }
-
     public function test_tarefa_sem_tempo_nao_aceita_mais_quantidade(): void
     {
         // Sem quantidade na tarefa (ADR-016): contar é do contador ou do hábito
@@ -63,8 +58,8 @@ class TrackingModeTest extends TestCase
             ])
             ->assertCreated()
             ->assertJsonPath('data.tracks_time', false)
-            ->assertJsonPath('data.quantity_target', null)
-            ->assertJsonPath('data.quantity_unit', null);
+            ->assertJsonMissingPath('data.quantity_target')
+            ->assertJsonMissingPath('data.quantity_unit');
     }
 
     public function test_tarefa_criada_sem_dizer_nada_anota_tempo(): void
@@ -73,36 +68,28 @@ class TrackingModeTest extends TestCase
             ->postJson('/api/v1/tasks', ['title' => 'Relatório', 'start_date' => '2026-11-18', 'end_date' => '2026-11-18'])
             ->assertCreated()
             ->assertJsonPath('data.tracks_time', true)
-            ->assertJsonPath('data.quantity_target', null);
+            ->assertJsonMissingPath('data.quantity_target');
     }
 
-    public function test_tarefa_antiga_com_quantidade_mostra_o_que_registrou_e_nao_tem_mais_incremento(): void
+    public function test_tarefa_nao_tem_mais_incremento(): void
     {
-        $task = $this->agua(['quantity_done' => 5]);
+        $task = $this->tarefa(['title' => 'Beber água', 'tracks_time' => false]);
 
         $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$task->id}/increment", ['amount' => 1])->assertNotFound();
-        // Editar a tarefa não apaga o que foi contado
-        $this->actingAsJwt($this->eu)
-            ->putJson("/api/v1/tasks/{$task->id}", ['title' => 'Beber água', 'quantity_target' => null, 'quantity_done' => 1])
-            ->assertOk()
-            ->assertJsonPath('data.quantity_target', 8)
-            ->assertJsonPath('data.quantity_done', 5);
     }
 
-    public function test_proxima_ocorrencia_de_tarefa_antiga_com_quantidade_e_comum(): void
+    public function test_proxima_ocorrencia_de_tarefa_sem_tempo_continua_sem_tempo(): void
     {
-        $task = $this->agua(['quantity_done' => 8, 'is_periodic' => true, 'periodic_value' => 1, 'periodic_unit' => 'days', 'end_date' => now()]);
+        $task = $this->tarefa(['title' => 'Alongar', 'tracks_time' => false, 'is_periodic' => true, 'periodic_value' => 1, 'periodic_unit' => 'days', 'end_date' => now()]);
 
         $next = app(TaskRecurrenceService::class)->handleRecurrence($task)->fresh();
 
-        $this->assertNull($next->quantity_target);
-        $this->assertNull($next->quantity_unit);
         $this->assertFalse($next->tracks_time);
     }
 
     public function test_checkin_guarda_a_quantidade(): void
     {
-        $habito = Habit::create(['user_id' => $this->eu->id, 'title' => 'Beber água', 'stage' => 'acting', 'quantity_unit' => 'copos']);
+        $habito = Habit::create(['user_id' => $this->eu->id, 'title' => 'Beber água', 'quantity_unit' => 'copos']);
 
         $this->actingAsJwt($this->eu)
             ->postJson("/api/v1/habits/{$habito->id}/checkins", ['date' => '2026-11-18', 'version' => 'std', 'quantity' => 8])

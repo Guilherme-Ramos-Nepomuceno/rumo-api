@@ -3,7 +3,6 @@
 namespace Tests\Feature\Authorization;
 
 use App\Models\Habit;
-use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -60,28 +59,5 @@ class HabitAuthorizationTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseCount('habit_checkins', 0);
-    }
-
-    public function test_nao_vincula_tarefa_a_habito_de_outro_usuario(): void
-    {
-        $alheio = Habit::factory()->for($this->outro)->create();
-        $minhaTarefa = Task::factory()->for($this->eu)->create();
-
-        $this->actingAsJwt($this->eu)
-            ->postJson('/api/v1/tasks', [
-                'title' => 'Tarefa',
-                'start_date' => '2026-11-09',
-                'end_date' => '2026-11-09',
-                'habit_id' => $alheio->id,
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['habit_id']);
-
-        $this->actingAsJwt($this->eu)
-            ->putJson("/api/v1/tasks/{$minhaTarefa->id}", ['habit_id' => $alheio->id])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['habit_id']);
-
-        $this->assertNull($minhaTarefa->fresh()->habit_id);
     }
 }

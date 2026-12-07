@@ -16,7 +16,6 @@ class HabitCompletionTypesTest extends TestCase
 
         $created = $this->actingAsJwt($user)->postJson('/api/v1/habits', [
             'title' => 'Meditar',
-            'stage' => 'acting',
             'tracks_time' => true,
             'weekly_target' => 2,
             'std_version' => '10 min',

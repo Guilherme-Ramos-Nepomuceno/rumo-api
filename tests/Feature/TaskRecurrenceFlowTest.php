@@ -34,7 +34,7 @@ class TaskRecurrenceFlowTest extends TestCase
     public function test_proxima_ocorrencia_nao_herda_nota_esperada_nem_avaliacao(): void
     {
         $user = User::factory()->create();
-        $task = Task::factory()->for($user)->periodic(1, 'days')->create(['expected_satisfaction' => 4, 'expected_difficulty' => 'hard']);
+        $task = Task::factory()->for($user)->periodic(1, 'days')->create();
 
         $this->actingAsJwt($user)
             ->postJson("/api/v1/tasks/{$task->id}/complete", ['actual_difficulty' => 'easy', 'actual_satisfaction' => 2])
@@ -43,9 +43,7 @@ class TaskRecurrenceFlowTest extends TestCase
             ->assertJsonMissingPath('data.expected_difficulty');
 
         $next = $user->tasks()->where('status', 'pending')->sole();
-        $this->assertNull($next->expected_satisfaction);
-        $this->assertNull($next->expected_difficulty);
-        $this->assertNull($next->actual_satisfaction);
+        $this->assertNull($next->actual_difficulty);
     }
 
     /** ADR-016: a API ignora nota esperada enviada por um front antigo. */
@@ -53,14 +51,11 @@ class TaskRecurrenceFlowTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $id = $this->actingAsJwt($user)
+        $this->actingAsJwt($user)
             ->postJson('/api/v1/tasks', ['title' => 'Ligar para o banco', 'start_date' => now()->toDateString(), 'end_date' => now()->toDateString(), 'expected_satisfaction' => 4, 'expected_difficulty' => 'hard'])
             ->assertCreated()
-            ->json('data.id');
-
-        $task = Task::findOrFail($id);
-        $this->assertNull($task->expected_satisfaction);
-        $this->assertNull($task->expected_difficulty);
+            ->assertJsonMissingPath('data.expected_satisfaction')
+            ->assertJsonMissingPath('data.expected_difficulty');
     }
 
     public function test_editar_tarefa_periodica_ja_concluida_nao_gera_outra_ocorrencia(): void

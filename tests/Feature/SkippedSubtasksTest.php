@@ -35,7 +35,7 @@ class SkippedSubtasksTest extends TestCase
         ], $overrides));
 
         foreach (['Agachamento', 'Supino', 'Corrida'] as $i => $title) {
-            Subtask::create(['task_id' => $task->id, 'title' => $title, 'estimated_time' => 300, 'order' => $i, 'sets' => 3, 'reps' => 12]);
+            Subtask::create(['task_id' => $task->id, 'title' => $title, 'estimated_time' => 300, 'order' => $i]);
         }
 
         return $task->fresh('subtasks');

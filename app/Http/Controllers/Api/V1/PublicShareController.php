@@ -54,8 +54,6 @@ class PublicShareController extends Controller
             'end_date' => $task->end_date?->toIso8601String(),
             'completed_at' => $task->completed_at?->toIso8601String(),
             'tracks_time' => (bool) ($task->tracks_time ?? true),
-            'deliverable' => $task->deliverable,
-            'recipient_name' => $task->recipient_name,
             'elapsed_time' => $time ? $task->elapsed_time : null,
             'actual_difficulty' => $rating ? $task->actual_difficulty : null,
             'comments' => $link->includes('comments') ? $task->comments : null,
@@ -63,9 +61,6 @@ class PublicShareController extends Controller
                 'title' => $s->title,
                 'completed' => (bool) $s->completed,
                 'skipped' => (bool) $s->skipped,
-                'sets' => $s->sets,
-                'reps' => $s->reps,
-                'load' => $s->load,
                 // A dificuldade da etapa é avaliação: só vai com "Como foi" (ADR-019)
                 'difficulty' => $rating ? $s->difficulty : null,
             ])->values()->all(),

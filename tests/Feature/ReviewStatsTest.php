@@ -42,7 +42,7 @@ class ReviewStatsTest extends TestCase
 
     public function test_semana_traz_tarefas_com_estimativa_e_notas_e_a_semana_anterior(): void
     {
-        $this->concluida('2026-11-17 12:00:00', ['estimated_time' => 1200, 'actual_difficulty' => 'hard', 'actual_satisfaction' => 4]);
+        $this->concluida('2026-11-17 12:00:00', ['estimated_time' => 1200, 'actual_difficulty' => 'hard']);
         // Sem tempo: a estimativa não vale para "Seus tempos"
         $this->concluida('2026-11-18 09:00:00', ['tracks_time' => false, 'estimated_time' => 3600]);
         $this->concluida('2026-11-10 12:00:00');
@@ -55,7 +55,7 @@ class ReviewStatsTest extends TestCase
             ->assertJsonPath('summary.total_completed', 2)
             ->assertJsonPath('summary.tasks.0.estimated_time', 1200)
             ->assertJsonPath('summary.tasks.0.actual_difficulty', 'hard')
-            // Sem satisfação (ADR-019), nem a gravada antes
+            // Sem satisfação (ADR-019)
             ->assertJsonMissingPath('summary.tasks.0.actual_satisfaction')
             ->assertJsonPath('summary.tasks.1.estimated_time', null)
             ->assertJsonMissingPath('summary.avg_satisfaction')

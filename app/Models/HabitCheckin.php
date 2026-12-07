@@ -16,7 +16,6 @@ class HabitCheckin extends Model
     // Dia que conta como feito na constância
     public const DONE_VERSIONS = ['min', 'std', 'full'];
 
-    // actual_satisfaction e rating_source ficam no banco, sem leitura nem escrita (ADR-019)
     protected $fillable = [
         'habit_id',
         'date',

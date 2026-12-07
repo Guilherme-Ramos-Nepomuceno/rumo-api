@@ -25,9 +25,6 @@ class SubtaskResource extends JsonResource
             'skipped' => (bool) $this->skipped,
             'difficulty' => $this->difficulty,
             'order' => $this->order,
-            'sets' => $this->sets,
-            'reps' => $this->reps,
-            'load' => $this->load,
         ];
     }
 }

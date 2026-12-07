@@ -37,8 +37,6 @@ class ShareLinkTest extends TestCase
             'completed_at' => now(),
             'elapsed_time' => 3600,
             'actual_difficulty' => 'hard',
-            'actual_satisfaction' => 4,
-            'recipient_email' => 'chefe@exemplo.com',
             'comments' => 'Faltou o número de vendas',
         ], $overrides));
         Subtask::create(['task_id' => $task->id, 'title' => 'Planilha', 'estimated_time' => 300, 'order' => 0, 'completed' => true, 'difficulty' => 'easy']);
@@ -75,7 +73,6 @@ class ShareLinkTest extends TestCase
             ->assertJsonMissingPath('task.actual_satisfaction')
             ->assertJsonPath('task.comments', null)
             ->assertJsonMissingPath('task.id')
-            ->assertJsonMissingPath('task.recipient_email')
             ->assertJsonMissingPath('task.subtasks.0.id');
     }
 
@@ -88,7 +85,7 @@ class ShareLinkTest extends TestCase
             ->assertJsonPath('task.comments', 'Faltou o número de vendas')
             ->assertJsonPath('task.elapsed_time', 3600)
             ->assertJsonPath('task.actual_difficulty', 'hard')
-            // A dificuldade da etapa vai com "Como foi" (ADR-019); a satisfação gravada antes, nunca
+            // A dificuldade da etapa vai com "Como foi" (ADR-019)
             ->assertJsonPath('task.subtasks.0.difficulty', 'easy')
             ->assertJsonMissingPath('task.actual_satisfaction');
     }

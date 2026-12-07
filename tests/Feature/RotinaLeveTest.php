@@ -125,21 +125,13 @@ class RotinaLeveTest extends TestCase
         $this->assertSame(0, Task::where('user_id', $this->eu->id)->count());
     }
 
-    public function test_tarefa_antiga_de_habito_termina_sem_gerar_a_proxima(): void
-    {
-        $habit = Habit::factory()->for($this->eu)->create();
-        $task = Task::factory()->for($this->eu)->periodic(1, 'days')->create(['habit_id' => $habit->id]);
-
-        $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$task->id}/complete")->assertOk();
-
-        $this->assertSame(0, Task::where('user_id', $this->eu->id)->where('status', 'pending')->count());
-    }
-
     // ── Migração ─────────────────────────────────────────────────────────────
 
     public function test_migracao_leva_energia_pausa_o_funil_e_tira_a_tarefa_de_habito_nao_tocada(): void
     {
-        // A remoção do largar veio depois e tira a coluna direction que esta migração lê
+        // A remoção do largar e a limpeza do banco vieram depois e tiram colunas que esta migração lê
+        $limpeza = require database_path('migrations/2026_12_07_120000_limpeza_do_banco.php');
+        $limpeza->down();
         $semLargar = require database_path('migrations/2026_12_06_120000_remove_habitos_de_largar.php');
         $semLargar->down();
         $migration = require database_path('migrations/2026_12_03_120000_rotina_leve_energia_e_habitos.php');
@@ -165,6 +157,7 @@ class RotinaLeveTest extends TestCase
 
         $migration->up();
         $semLargar->up();
+        $limpeza->up();
 
         $this->assertSame(
             ['2026-12-01' => 'low', '2026-12-02' => 'normal'],

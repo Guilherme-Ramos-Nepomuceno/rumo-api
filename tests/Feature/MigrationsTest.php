@@ -18,9 +18,7 @@ class MigrationsTest extends TestCase
         $this->assertTrue(Schema::hasTable('objectives'));
         $this->assertTrue(Schema::hasTable('habits'));
         $this->assertTrue(Schema::hasTable('habit_checkins'));
-        $this->assertTrue(Schema::hasTable('automaticity_assessments'));
-        $this->assertTrue(Schema::hasTable('energy_checkins'));
-        $this->assertTrue(Schema::hasColumn('tasks', 'habit_id'));
+        $this->assertTrue(Schema::hasTable('energy_levels'));
     }
 
     public function test_datas_da_tarefa_sao_opcionais_no_schema_final(): void

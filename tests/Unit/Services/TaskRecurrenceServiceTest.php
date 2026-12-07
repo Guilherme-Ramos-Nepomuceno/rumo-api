@@ -185,20 +185,12 @@ class TaskRecurrenceServiceTest extends TestCase
     {
         $task = $this->periodicTask(1, 'days', [
             'actual_difficulty' => 'very-hard',
-            'actual_satisfaction' => 1,
             'active_started_at' => '2026-01-15 10:00:00',
-            'expected_difficulty' => 'hard',
-            'expected_satisfaction' => 5,
         ]);
 
         $next = $this->service->handleRecurrence($task)->fresh();
 
-        // Sem notas esperadas (ADR-016): a da série antiga não passa adiante.
-        $this->assertNull($next->expected_difficulty);
-        $this->assertNull($next->expected_satisfaction);
-
         $this->assertNull($next->actual_difficulty);
-        $this->assertNull($next->actual_satisfaction);
         $this->assertNull($next->active_started_at);
     }
 

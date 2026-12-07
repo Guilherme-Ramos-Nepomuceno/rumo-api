@@ -18,7 +18,7 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 O coração do sistema. As tarefas são sincronizadas em background pelo frontend.
 
 ### Regras de Negócio
-- A avaliação ao concluir é opcional e só tem a dificuldade (ADR-019): `actual_difficulty` pode ir nulo, tanto no `PUT /tasks/{uuid}` quanto no `/complete`. `actual_satisfaction` não é mais aceito nem devolvido; a coluna fica no banco, sem leitura. `rating_source` diz de onde veio a nota: `asked` (a pessoa marcou) ou nulo (sem nota). `default` só existe em registros antigos: a nota lembrada saiu (ADR-016).
+- A avaliação ao concluir é opcional e só tem a dificuldade (ADR-019): `actual_difficulty` pode ir nulo, tanto no `PUT /tasks/{uuid}` quanto no `/complete`. A satisfação não existe mais: a coluna foi apagada (`limpeza_do_banco`). `rating_source` diz de onde veio a nota: `asked` (a pessoa marcou) ou nulo (sem nota). `default` só existe em registros antigos: a nota lembrada saiu (ADR-016).
 - Cada etapa pode ter a dificuldade sentida (`subtasks.*.difficulty`, mesma escala da tarefa, opcional), enviada na lista de etapas do `PUT /tasks/{uuid}` (ADR-019). Sem a chave, a nota já gravada fica. A próxima ocorrência de uma tarefa periódica não herda a nota das etapas.
 - Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
 - `PUT /tasks/{uuid}` com `subtasks`: a lista é a inteira. A que saiu é apagada; `id` que existe na tarefa é atualizado; `id` que não existe nela (o front gera no navegador) ou sem `id` é **criado**. O `id` enviado é mantido se estiver livre, para um reenvio não duplicar.
@@ -43,15 +43,15 @@ DELETE /api/v1/tasks
 - `GET /focus-areas`: `{ areas, active, onboarded, catalog }`. `areas` vazia vale Geral.
 - `PUT /focus-areas` (`{ "areas": ["health", "work"], "skip_categories": ["Sono"] }`): grava a lista inteira, na ordem. Área nova cria as categorias e os contadores que faltam (comparando sem acento nem maiúsculas); área removida desliga o contador que nenhuma outra área usa. A primeira escolha marca `onboarded_at`. Devolve também `created_categories`.
 - `Category::visibleTo`: "Outros" sempre; as demais categorias do sistema só com a área delas, com Geral ou quando a pessoa tem tarefa nelas.
-- Os campos por área (`deliverable`, `recipient_name`, `recipient_email`, `tags`; nas subtarefas `sets`, `reps`, `load`) não são mais aceitos na criação nem na edição. O que já foi gravado continua no `TaskResource` e no link público até a limpeza que a ADR-016 deixa para depois; a edição sem eles não apaga nada (`FocusAreaTest`).
+- Não há campos por área: entregável, destinatário, matéria e os das etapas (séries, repetições e carga) foram apagados do banco (`limpeza_do_banco`).
 
 ---
 
 ## Hábitos (ADR-011, ADR-016)
 
-- O hábito nasce ativo e pode ser pausado: `paused` (booleano) no `POST`/`PUT` vira `paused_at`, e retomar limpa. Não há estágios, vagas, questionário nem graduação, e o hábito não vira tarefa: o check-in é o registro. A coluna `stage` e as tabelas do funil ficam no banco até a fase 8.
+- O hábito nasce ativo e pode ser pausado: `paused` (booleano) no `POST`/`PUT` vira `paused_at`, e retomar limpa. Não há estágios, vagas, questionário nem graduação, e o hábito não vira tarefa: o check-in é o registro. As colunas do funil e a tabela `automaticity_assessments` foram apagadas (`limpeza_do_banco`).
 - Campos: `tracks_time`, `quantity_unit`, `weekly_target`, as versões `min_version`, `std_version` e `full_version`, `if_then_plan` e `environment_cue`.
-- `POST /habits/{id}/checkins`: aceita `min`, `std`, `full` e `skip` (com `quantity` ou tempo, conforme o tipo). Um registro por dia (`updateOrCreate` pela data). Sem nota: `actual_satisfaction` e `rating_source` são ignorados (ADR-019).
+- `POST /habits/{id}/checkins`: aceita `min`, `std`, `full` e `skip` (com `quantity` ou tempo, conforme o tipo). Um registro por dia (`updateOrCreate` pela data). Sem nota (ADR-019).
 - `HabitCheckin::DONE_VERSIONS` (`min`, `std`, `full`): o que conta como dia feito.
 
 ---
@@ -75,7 +75,7 @@ DELETE /api/v1/tasks
 ## Registro com ou sem tempo (ADR-010, ADR-016)
 
 - `tracks_time` (padrão `true`) nas tarefas; `tracks_time` e `quantity_unit` nos hábitos; `quantity` no check-in.
-- A tarefa não aceita mais quantidade: contar é do contador (ADR-013) ou do check-in do hábito. `quantity_target`, `quantity_unit` e `quantity_done` da tarefa antiga continuam no `TaskResource`, só para leitura, e a próxima ocorrência dela é uma tarefa comum. `POST /tasks/{uuid}/increment`, `GET /stats/quantities` e `/settings/tracking` saíram.
+- A tarefa não aceita mais quantidade: contar é do contador (ADR-013) ou do check-in do hábito. As colunas de quantidade da tarefa foram apagadas (`limpeza_do_banco`). `POST /tasks/{uuid}/increment`, `GET /stats/quantities` e `/settings/tracking` saíram.
 
 ---
 
@@ -83,7 +83,7 @@ DELETE /api/v1/tasks
 
 Só a dificuldade real, opcional (ADR-016, ADR-019): as esperadas, a preferência "a cada 3", a nota lembrada e a satisfação saíram.
 
-- `GET /settings/rating`: `{ rate_difficulty }`. `PUT /settings/rating` com `rate_difficulty` (obrigatório); vem ligada por padrão (ADR-019). Desligar não apaga nota nenhuma. `rate_satisfaction` não é mais aceito.
+- `GET /settings/rating`: `{ rate_difficulty }`. `PUT /settings/rating` com `rate_difficulty` (obrigatório); vem ligada por padrão (ADR-019). Desligar não apaga nota nenhuma. A satisfação e a nota lembrada não existem mais no banco.
 - `GET /stats/review?period=week|month` (com `week=AAAA-Www` ou `month=AAAA-MM`): os números do período e do anterior, as tarefas concluídas com estimativa, tempo e notas reais, o total de cada contador e os dias de pouca energia. A Revisão calcula as seções no front.
 
 ---

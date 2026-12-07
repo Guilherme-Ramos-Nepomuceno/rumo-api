@@ -34,9 +34,7 @@ class TaskRecurrenceService
      */
     public function handleRecurrence(Task $task, ?string $timezone = null): ?Task
     {
-        // Hábito não vira mais tarefa (ADR-016): uma tarefa antiga de hábito
-        // termina e não gera a próxima ocorrência
-        if (! $task->is_periodic || ! $task->periodic_unit || ! $task->periodic_value || $task->habit_id) {
+        if (! $task->is_periodic || ! $task->periodic_unit || ! $task->periodic_value) {
             return null;
         }
 
@@ -74,18 +72,9 @@ class TaskRecurrenceService
             'current_subtask_index',
             // Avaliação e cronômetro pertencem à ocorrência concluída, não à próxima
             'actual_difficulty',
-            // Saiu do app (ADR-019), mas a coluna existe: a ocorrência antiga não passa a dela adiante
-            'actual_satisfaction',
             'rating_source',
-            // Sem notas esperadas (ADR-016): a série antiga não passa a dela adiante
-            'expected_difficulty',
-            'expected_satisfaction',
             'active_started_at',
-            'quantity_done',
             'comments',
-            // Sem quantidade na tarefa (ADR-016): a próxima ocorrência é uma tarefa comum
-            'quantity_target',
-            'quantity_unit',
         ]);
 
         $newTask->status = 'pending';
@@ -94,7 +83,6 @@ class TaskRecurrenceService
         $newTask->progress = 0;
         $newTask->elapsed_time = 0;
         $newTask->current_subtask_index = 0;
-        $newTask->quantity_done = 0;
         $newTask->save();
 
         // Clonar subtasks também, mas resetadas: a dificuldade da etapa é da ocorrência concluída (ADR-019)

@@ -20,11 +20,6 @@ class Subtask extends Model
         'order',
         'completed_at',
         'done_criteria',
-        'optimistic_time',
-        'pessimistic_time',
-        'sets',
-        'reps',
-        'load',
         'skipped',
         // Dificuldade sentida na etapa, opcional (ADR-019)
         'difficulty',
@@ -37,8 +32,6 @@ class Subtask extends Model
         'estimated_time' => 'integer',
         'elapsed_time' => 'integer',
         'order' => 'integer',
-        'optimistic_time' => 'integer',
-        'pessimistic_time' => 'integer',
     ];
 
     /** @return BelongsTo<Task, $this> */

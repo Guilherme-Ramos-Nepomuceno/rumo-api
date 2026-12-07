@@ -15,11 +15,9 @@ class Task extends Model
     /** Escala da dificuldade sentida, da tarefa e da etapa (ADR-019), como regra "in:" de validação. */
     public const DIFFICULTIES_RULE = 'very-easy,easy,medium,hard,very-hard';
 
-    // actual_satisfaction fica no banco, sem leitura nem escrita (ADR-019)
     protected $fillable = [
         'user_id',
         'category_id',
-        'habit_id',
         'title',
         'description',
         'status',
@@ -41,14 +39,7 @@ class Task extends Model
         'current_subtask_index',
         'completed_at',
         'tracks_time',
-        'quantity_target',
-        'quantity_unit',
-        'quantity_done',
-        'deliverable',
-        'recipient_name',
         'comments',
-        'recipient_email',
-        'tags',
     ];
 
     protected $casts = [
@@ -62,9 +53,6 @@ class Task extends Model
         'estimated_time' => 'integer',
         'elapsed_time' => 'integer',
         'tracks_time' => 'boolean',
-        'quantity_target' => 'float',
-        'quantity_done' => 'float',
-        'tags' => 'array',
         'periodic_weekdays' => 'array',
     ];
 
@@ -95,12 +83,6 @@ class Task extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
-    }
-
-    /** @return BelongsTo<Habit, $this> */
-    public function habit(): BelongsTo
-    {
-        return $this->belongsTo(Habit::class);
     }
 
     /** @return HasMany<Subtask, $this> */

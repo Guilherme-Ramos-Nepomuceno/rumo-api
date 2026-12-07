@@ -62,7 +62,7 @@ class Phase7ApiTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-25 12:00:00', 'UTC'));
         $user = User::factory()->create();
 
-        $habit = $user->habits()->create(['title' => 'Meditar', 'stage' => 'acting']);
+        $habit = $user->habits()->create(['title' => 'Meditar']);
         HabitCheckin::create(['habit_id' => $habit->id, 'date' => '2026-11-24', 'version' => 'std']);
         HabitCheckin::create(['habit_id' => $habit->id, 'date' => '2026-11-25', 'version' => 'min']);
 

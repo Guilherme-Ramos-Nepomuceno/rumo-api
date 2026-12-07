@@ -13,15 +13,7 @@ class Habit extends Model
 {
     use HasFactory, HasUuids, SoftDeletes;
 
-    // Igual ao default do banco, para valer já no model recém-criado. O estágio
-    // não é mais lido (ADR-016); o hábito novo nasce em prática.
-    protected $attributes = [
-        'stage' => 'acting',
-    ];
-
-    // Hábitos sem funil (ADR-016): as colunas do funil (estágio, importância,
-    // questionário...) ficam no banco, sem leitura nem escrita, até a limpeza
-    // depois do piloto.
+    // Hábitos sem funil (ADR-016): nasce ativo e pode ser pausado.
     protected $fillable = [
         'user_id',
         'title',
@@ -48,12 +40,6 @@ class Habit extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    /** @return HasMany<Task, $this> */
-    public function tasks(): HasMany
-    {
-        return $this->hasMany(Task::class);
     }
 
     /** @return HasMany<HabitCheckin, $this> */

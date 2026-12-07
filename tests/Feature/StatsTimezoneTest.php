@@ -119,7 +119,7 @@ class StatsTimezoneTest extends TestCase
     public function test_historico_traz_os_totais_de_todas_as_paginas(): void
     {
         for ($i = 0; $i < 25; $i++) {
-            $this->concluida('2026-03-10 12:00:00', ['elapsed_time' => 60, 'actual_satisfaction' => $i < 20 ? 4 : null]);
+            $this->concluida('2026-03-10 12:00:00', ['elapsed_time' => 60]);
         }
 
         $this->actingAsJwt($this->user)

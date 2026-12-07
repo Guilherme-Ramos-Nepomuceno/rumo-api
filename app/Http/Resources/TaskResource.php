@@ -21,8 +21,7 @@ class TaskResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'status' => $this->status,
-            // Só a avaliação do que aconteceu (ADR-016), e só a dificuldade
-            // (ADR-019): as notas esperadas e a satisfação ficam no banco, sem leitura
+            // Só a avaliação do que aconteceu (ADR-016), e só a dificuldade (ADR-019)
             'actual_difficulty' => $this->actual_difficulty,
             'rating_source' => $this->rating_source,
             'progress' => $this->progress,
@@ -41,16 +40,8 @@ class TaskResource extends JsonResource
             'series_id' => $this->series_id,
             'current_subtask_index' => $this->current_subtask_index,
             'completed_at' => $this->completed_at?->toIso8601String(),
-            'habit_id' => $this->habit_id,
             'tracks_time' => (bool) ($this->tracks_time ?? true),
-            'quantity_target' => $this->quantity_target,
-            'quantity_unit' => $this->quantity_unit,
-            'quantity_done' => (float) ($this->quantity_done ?? 0),
-            'deliverable' => $this->deliverable,
-            'recipient_name' => $this->recipient_name,
-            'recipient_email' => $this->recipient_email,
             'comments' => $this->comments,
-            'tags' => $this->tags ?? [],
             'category_id' => $this->category_id,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'subtasks' => SubtaskResource::collection($this->whenLoaded('subtasks')),
