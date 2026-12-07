@@ -6,7 +6,7 @@ use App\FocusAreas\FocusAreaCatalog;
 use App\Models\User;
 
 /**
- * Dias que contam na sequência do Início. Um dia escolhido
+ * Dias que contam na sequência do Início (ADR-024). Um dia escolhido
  * vale quando tem ao menos uma conclusão; os outros não quebram a sequência.
  * A conta é feita no front (lib/streak.ts); aqui só a escolha e o padrão.
  */

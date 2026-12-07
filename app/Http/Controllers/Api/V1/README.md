@@ -106,11 +106,11 @@ Permite organizar as tarefas por etiquetas coloridas.
 ### Regras de Negócio
 - Categorias com `is_system = true` não podem ser deletadas.
 - Usuários podem criar categorias personalizadas que serão mescladas na listagem geral.
-- Categoria arquivada (`archived_at`) continua na listagem com `archived: true`: o front a tira dos seletores, mas o histórico segue mostrando o nome. Água e Leitura foram arquivadas por uma migração, porque viraram contadores (ADR-013).
+- Categoria arquivada (`archived_at`, ADR-024) continua na listagem com `archived: true`: o front a tira dos seletores, mas o histórico segue mostrando o nome. Água e Leitura foram arquivadas por uma migração, porque viraram contadores (ADR-013).
 
 ---
 
-## Sequência
+## Sequência (ADR-024)
 
 - `GET/PUT /settings/streak` (`{ "streak_days": "weekdays" | "mon_sat" | "all" }`): dias que contam na sequência do Início. Sem escolha, vale o padrão das áreas de foco: `weekdays` para quem escolheu só Trabalho, `all` para os demais (`App\Streak\StreakDays`).
 - `GET /stats/streak`: `streak_days`, `days` (dias no fuso da pessoa com ao menos uma conclusão de tarefa ou hábito feito, até 400 dias atrás) e `recurring` (para cada tarefa periódica ativa, as ocorrências da série com `due` e `completed_at`, da mais recente para a mais antiga). A regra da sequência fica no front (`lib/streak.ts`).

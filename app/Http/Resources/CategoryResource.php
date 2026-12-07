@@ -24,7 +24,7 @@ class CategoryResource extends JsonResource
             'is_system' => $this->is_system,
             'is_recovery' => $this->is_recovery,
             'quadrant' => $this->quadrant,
-            // Arquivada some dos seletores, mas o nome continua no histórico
+            // Arquivada some dos seletores, mas o nome continua no histórico (ADR-024)
             'archived' => $this->archived_at !== null,
             'tasks_count' => (int) ($this->tasks_count ?? 0),
         ];
