@@ -110,6 +110,7 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'nullable|in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string',
+            'project_id' => $this->ownProject($request),
             'start_date' => 'required|date',
             'end_date' => 'required|date',
             'start_time' => 'nullable|string',
@@ -166,6 +167,8 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'status' => 'in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string', // Flexível
+            // null tira a tarefa do projeto; sem a chave, o projeto fica
+            'project_id' => $this->ownProject($request),
             'progress' => 'integer|min:0|max:100',
             // Só a dificuldade (ADR-019): a satisfação não é mais aceita
             'actual_difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
@@ -360,6 +363,17 @@ class TaskController extends Controller
         ]);
         $task->subtasks()->where('completed', true)->whereNull('completed_at')->update(['completed_at' => now()]);
         $task->subtasks()->where('completed', true)->where('skipped', true)->update(['skipped' => false]);
+    }
+
+    /**
+     * Projeto da própria pessoa (ADR-025): o id de um projeto alheio é
+     * recusado como inexistente.
+     *
+     * @return array<int, mixed>
+     */
+    private function ownProject(Request $request): array
+    {
+        return ['nullable', 'uuid', Rule::exists('projects', 'id')->where('user_id', $request->user()->id)];
     }
 
     public function reorder(Request $request)

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\HabitCheckin;
-use App\Models\Objective;
+use App\Models\Project;
 use App\Models\ShareLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,7 +57,7 @@ class Phase7ApiTest extends TestCase
         $this->assertDatabaseHas('tasks', ['title' => 'Lista 1', 'category_id' => $estudo->id]);
     }
 
-    public function test_weekly_review_includes_habits_completed_and_top_objective(): void
+    public function test_weekly_review_includes_habits_completed_and_top_project(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-25 12:00:00', 'UTC'));
         $user = User::factory()->create();
@@ -66,20 +66,20 @@ class Phase7ApiTest extends TestCase
         HabitCheckin::create(['habit_id' => $habit->id, 'date' => '2026-11-24', 'version' => 'std']);
         HabitCheckin::create(['habit_id' => $habit->id, 'date' => '2026-11-25', 'version' => 'min']);
 
-        $obj = Objective::create(['user_id' => $user->id, 'title' => 'Aprender Go', 'status' => 'active']);
-        $task = $user->tasks()->create([
+        $projeto = Project::create(['user_id' => $user->id, 'title' => 'Aprender Go', 'status' => 'active']);
+        $user->tasks()->create([
             'title' => 'Capítulo 1',
             'status' => 'completed',
             'completed_at' => Carbon::parse('2026-11-24 15:00:00', 'UTC'),
             'elapsed_time' => 1800,
+            'project_id' => $projeto->id,
         ]);
-        $obj->tasks()->attach($task->id);
 
         $res = $this->actingAsJwt($user)->getJson('/api/v1/stats/review?week=2026-W48');
         $res->assertStatus(200)
             ->assertJsonPath('summary.habits_completed', 2)
-            ->assertJsonPath('summary.top_objective.title', 'Aprender Go')
-            ->assertJsonPath('summary.top_objective.completed_count', 1);
+            ->assertJsonPath('summary.top_project.title', 'Aprender Go')
+            ->assertJsonPath('summary.top_project.completed_count', 1);
 
         Carbon::setTestNow();
     }

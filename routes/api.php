@@ -9,7 +9,7 @@ use App\Http\Controllers\Api\V1\FocusAreaController;
 use App\Http\Controllers\Api\V1\HabitCheckinController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\LlmSettingsController;
-use App\Http\Controllers\Api\V1\ObjectiveController;
+use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\PublicShareController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\ShareLinkController;
@@ -70,12 +70,10 @@ Route::prefix('v1')->group(function () {
         // Subtasks
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
 
-        // Categories
-        // Objectives
-        Route::apiResource('objectives', ObjectiveController::class);
-        Route::post('/objectives/{objective}/tasks/{task}', [ObjectiveController::class, 'attachTask']);
-        Route::delete('/objectives/{objective}/tasks/{task}', [ObjectiveController::class, 'detachTask']);
+        // Projetos (ADR-025): a tarefa entra no projeto pelo project_id dela
+        Route::apiResource('projects', ProjectController::class);
 
+        // Categories
         Route::get('/categories', [CategoryController::class, 'index']);
         Route::post('/categories', [CategoryController::class, 'store']);
         Route::patch('/categories/{category}', [CategoryController::class, 'update']);

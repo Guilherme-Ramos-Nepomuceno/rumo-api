@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Counter;
 use App\Models\CounterEntry;
-use App\Models\Objective;
+use App\Models\Project;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\User;
@@ -195,8 +195,8 @@ class AccountTest extends TestCase
         $categoria = Category::factory()->for($this->user)->create(['label' => 'Projetos']);
         $tarefa = Task::factory()->for($this->user)->create(['title' => 'Minha tarefa', 'category_id' => $categoria->id]);
         Subtask::factory()->for($tarefa)->create(['title' => 'Etapa 1']);
-        $objetivo = Objective::factory()->for($this->user)->create(['title' => 'Meu objetivo']);
-        $objetivo->tasks()->attach($tarefa->id);
+        $projeto = Project::factory()->for($this->user)->create(['title' => 'Meu projeto']);
+        $tarefa->update(['project_id' => $projeto->id]);
         Task::factory()->for(User::factory())->create(['title' => 'Tarefa de outra pessoa']);
         $agua = Counter::create(['user_id' => $this->user->id, 'kind' => 'water', 'label' => 'Água', 'measure' => 'ml', 'step' => 500, 'daily_goal' => 4000]);
         CounterEntry::create(['counter_id' => $agua->id, 'date' => '2026-11-26', 'amount' => 500]);
@@ -208,8 +208,8 @@ class AccountTest extends TestCase
             ->assertJsonPath('categories.0.label', 'Projetos')
             ->assertJsonPath('tasks.0.title', 'Minha tarefa')
             ->assertJsonPath('tasks.0.subtasks.0.title', 'Etapa 1')
-            ->assertJsonPath('objectives.0.title', 'Meu objetivo')
-            ->assertJsonPath('objectives.0.task_ids.0', $tarefa->id)
+            ->assertJsonPath('projects.0.title', 'Meu projeto')
+            ->assertJsonPath('tasks.0.project_id', $projeto->id)
             ->assertJsonPath('counters.0.label', 'Água')
             ->assertJsonPath('counters.0.entries.0.amount', 500)
             ->assertJsonCount(1, 'tasks');
@@ -222,7 +222,7 @@ class AccountTest extends TestCase
     {
         $categoria = Category::factory()->for($this->user)->create();
         $tarefa = Task::factory()->for($this->user)->create(['category_id' => $categoria->id]);
-        $objetivo = Objective::factory()->for($this->user)->create();
+        $projeto = Project::factory()->for($this->user)->create();
         $deOutro = Task::factory()->for(User::factory())->create();
 
         $this->actingAsJwt($this->user)->deleteJson('/api/v1/account', ['password' => 'errada'])
@@ -236,7 +236,7 @@ class AccountTest extends TestCase
         $this->assertModelMissing($this->user);
         $this->assertModelMissing($tarefa);
         $this->assertModelMissing($categoria);
-        $this->assertModelMissing($objetivo);
+        $this->assertModelMissing($projeto);
         $this->assertModelExists($deOutro);
     }
 }

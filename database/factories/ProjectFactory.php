@@ -2,14 +2,14 @@
 
 namespace Database\Factories;
 
-use App\Models\Objective;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<Objective>
+ * @extends Factory<Project>
  */
-class ObjectiveFactory extends Factory
+class ProjectFactory extends Factory
 {
     public function definition(): array
     {
@@ -20,7 +20,6 @@ class ObjectiveFactory extends Factory
             'description' => null,
             'target_date' => null,
             'status' => 'active',
-            'progress' => 0,
         ];
     }
 }

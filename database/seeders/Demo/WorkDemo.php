@@ -4,7 +4,7 @@ namespace Database\Seeders\Demo;
 
 /**
  * Trabalho: Kanban cheio (em andamento, pausada, atrasadas, próximas),
- * objetivos com tarefas ligadas e seis semanas de histórico avaliado para a
+ * projetos com tarefas ligadas e seis semanas de histórico avaliado para a
  * Revisão.
  */
 final class WorkDemo
@@ -45,18 +45,18 @@ final class WorkDemo
         $b->task('Planejamento da sprint', ['category' => 'Reuniões', 'minutes' => 60, 'day' => 3, 'start_time' => '10:00']);
         $b->task('Fechar horas do mês', ['category' => 'Administrativo', 'minutes' => 15, 'day' => 5]);
 
-        // Objetivos
+        // Projetos
         $portalDone = [
             $b->done('Levantar requisitos do portal', 9, ['category' => 'Projetos', 'minutes' => 90, 'difficulty' => 'medium']),
             $b->done('Aprovar orçamento do portal', 6, ['category' => 'Reuniões', 'minutes' => 45, 'difficulty' => 'easy', 'comments' => 'Aprovado com corte de 10% no escopo.']),
         ];
-        $b->objective('Lançar o portal do cliente', ['category' => 'Projetos', 'target' => 40, 'description' => 'Primeira versão com login, pedidos e segunda via.'], [...$portalDone, $kickoff, $specs]);
-        $b->objective('Fechar a carteira do trimestre', ['category' => 'Trabalho', 'target' => 25], [
+        $b->project('Lançar o portal do cliente', ['category' => 'Projetos', 'target' => 40, 'description' => 'Primeira versão com login, pedidos e segunda via.'], [...$portalDone, $kickoff, $specs]);
+        $b->project('Fechar a carteira do trimestre', ['category' => 'Trabalho', 'target' => 25], [
             $report,
             $b->done('Renovação — Cliente Norte', 12, ['category' => 'Trabalho', 'minutes' => 60, 'difficulty' => 'hard']),
             $b->done('Renovação — Cliente Sul', 4, ['category' => 'Trabalho', 'minutes' => 60, 'difficulty' => 'medium']),
         ]);
-        $b->objective('Organizar a documentação da equipe', ['category' => 'Administrativo', 'status' => 'achieved'], [
+        $b->project('Organizar a documentação da equipe', ['category' => 'Administrativo', 'status' => 'completed'], [
             $b->done('Padronizar modelos de ata', 30, ['category' => 'Administrativo', 'minutes' => 40, 'difficulty' => 'easy']),
             $b->done('Publicar guia de onboarding', 26, ['category' => 'Administrativo', 'minutes' => 90, 'difficulty' => 'medium']),
         ]);

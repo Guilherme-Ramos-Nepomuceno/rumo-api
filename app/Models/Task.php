@@ -18,6 +18,8 @@ class Task extends Model
     protected $fillable = [
         'user_id',
         'category_id',
+        // No máximo um projeto (ADR-025)
+        'project_id',
         'title',
         'description',
         'status',
@@ -77,6 +79,12 @@ class Task extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Project, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /** @return BelongsTo<Category, $this> */

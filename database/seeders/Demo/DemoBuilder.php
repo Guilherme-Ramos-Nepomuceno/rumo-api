@@ -8,7 +8,7 @@ use App\Models\Category;
 use App\Models\Counter;
 use App\Models\EnergyLevel;
 use App\Models\Habit;
-use App\Models\Objective;
+use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Arr;
@@ -179,19 +179,18 @@ final class DemoBuilder
     }
 
     /** @param array<int, Task> $tasks */
-    public function objective(string $title, array $a, array $tasks): Objective
+    public function project(string $title, array $a, array $tasks): Project
     {
-        $objective = $this->user->objectives()->create(array_merge([
+        $project = $this->user->projects()->create(array_merge([
             'title' => $title,
             'category_id' => isset($a['category']) ? $this->category($a['category']) : null,
-            'target_date' => isset($a['target']) ? $this->day($a['target'])->utc() : null,
+            'target_date' => isset($a['target']) ? $this->day($a['target'])->toDateString() : null,
             'status' => 'active',
         ], Arr::except($a, ['category', 'target'])));
 
-        $objective->tasks()->attach(array_map(fn (Task $t) => $t->id, $tasks));
-        $objective->recalculateProgress();
+        Task::whereKey(array_map(fn (Task $t) => $t->id, $tasks))->update(['project_id' => $project->id]);
 
-        return $objective;
+        return $project;
     }
 
     // ── Hábitos ──────────────────────────────────────────────────────────────

@@ -43,6 +43,7 @@ class TaskResource extends JsonResource
             'tracks_time' => (bool) ($this->tracks_time ?? true),
             'comments' => $this->comments,
             'category_id' => $this->category_id,
+            'project_id' => $this->project_id,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'subtasks' => SubtaskResource::collection($this->whenLoaded('subtasks')),
         ];

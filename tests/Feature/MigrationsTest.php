@@ -15,7 +15,8 @@ class MigrationsTest extends TestCase
         $this->assertTrue(Schema::hasTable('tasks'));
         $this->assertTrue(Schema::hasTable('subtasks'));
         $this->assertTrue(Schema::hasTable('categories'));
-        $this->assertTrue(Schema::hasTable('objectives'));
+        $this->assertTrue(Schema::hasTable('projects'));
+        $this->assertFalse(Schema::hasTable('objectives'));
         $this->assertTrue(Schema::hasTable('habits'));
         $this->assertTrue(Schema::hasTable('habit_checkins'));
         $this->assertTrue(Schema::hasTable('energy_levels'));

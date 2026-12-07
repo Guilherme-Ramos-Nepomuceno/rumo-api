@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ProjectResource;
+use App\Models\Project;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
+
+/**
+ * Projetos (ADR-025). A tarefa entra e sai de um projeto pelo `project_id`
+ * dela (POST e PUT /tasks); aqui ficam o projeto e o resumo calculado.
+ * Projeto de outra pessoa responde 404, nunca 403: não confirma que existe.
+ */
+class ProjectController extends Controller
+{
+    public function index(Request $request)
+    {
+        $projects = $request->user()
+            ->projects()
+            ->with(['category', 'tasks:id,project_id,status,elapsed_time', 'tasks.subtasks:id,task_id,completed'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return ProjectResource::collection($projects);
+    }
+
+    public function show(Request $request, Project $project)
+    {
+        $this->ensureOwn($request, $project);
+
+        $project->load(['category', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(['category', 'subtasks'])]);
+
+        return $this->full($project);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'category_id' => ['nullable', 'uuid', $this->visibleCategory($request)],
+            'target_date' => 'nullable|date',
+            'status' => 'in:'.Project::STATUSES_RULE,
+        ]);
+
+        $project = $request->user()->projects()->create($data);
+
+        return (new ProjectResource($project->load(['category', 'tasks.subtasks'])))->response()->setStatusCode(201);
+    }
+
+    public function update(Request $request, Project $project)
+    {
+        $this->ensureOwn($request, $project);
+
+        $data = $request->validate([
+            'title' => 'sometimes|string|max:255',
+            'description' => 'nullable|string',
+            'category_id' => ['nullable', 'uuid', $this->visibleCategory($request)],
+            'target_date' => 'nullable|date',
+            'status' => 'in:'.Project::STATUSES_RULE,
+        ]);
+
+        $project->update($data);
+
+        return new ProjectResource($project->load(['category', 'tasks.subtasks']));
+    }
+
+    /** As tarefas ficam, só sem projeto (a chave estrangeira anula o vínculo). */
+    public function destroy(Request $request, Project $project)
+    {
+        $this->ensureOwn($request, $project);
+        $project->delete();
+
+        return response()->json(null, 204);
+    }
+
+    private function ensureOwn(Request $request, Project $project): void
+    {
+        abort_unless($project->user_id === $request->user()->id, 404);
+    }
+
+    private function full(Project $project): ProjectResource
+    {
+        $resource = new ProjectResource($project);
+        $resource->withTasks = true;
+
+        return $resource;
+    }
+
+    /**
+     * A categoria precisa ser do próprio usuário ou do sistema: senão o
+     * projeto exporia label, cor e ícone de categorias de outras pessoas.
+     */
+    private function visibleCategory(Request $request): Exists
+    {
+        return Rule::exists('categories', 'id')->where(function ($q) use ($request) {
+            $q->where('user_id', $request->user()->id)->orWhere('is_system', true);
+        });
+    }
+}

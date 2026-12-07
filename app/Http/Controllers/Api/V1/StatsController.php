@@ -7,7 +7,7 @@ use App\Models\Category;
 use App\Models\Counter;
 use App\Models\CounterEntry;
 use App\Models\HabitCheckin;
-use App\Models\Objective;
+use App\Models\Project;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,13 +105,13 @@ class StatsController extends Controller
         ]);
     }
 
-    /** Números de um período; com detalhes, também as tarefas, as categorias e o objetivo que mais avançou. */
+    /** Números de um período; com detalhes, também as tarefas, as categorias e o projeto que mais avançou. */
     private function reviewSummary($user, Carbon $start, Carbon $end, string $tz, bool $details): array
     {
         $tasks = $user->tasks()
             ->where('status', 'completed')
             ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
-            ->select('id', 'title', 'category_id', 'elapsed_time', 'estimated_time', 'tracks_time',
+            ->select('id', 'title', 'category_id', 'project_id', 'elapsed_time', 'estimated_time', 'tracks_time',
                 'actual_difficulty', 'completed_at')
             ->orderBy('completed_at')
             ->get();
@@ -136,18 +136,13 @@ class StatsController extends Controller
             return $summary;
         }
 
-        $topObjective = null;
-        if ($count > 0) {
-            $bestRow = DB::table('objective_task')
-                ->select('objective_id', DB::raw('COUNT(*) as completed_count'))
-                ->whereIn('task_id', $tasks->pluck('id'))
-                ->groupBy('objective_id')
-                ->orderByDesc('completed_count')
-                ->first();
-
-            $obj = $bestRow ? Objective::where('user_id', $user->id)->find($bestRow->objective_id) : null;
-            if ($obj) {
-                $topObjective = ['id' => $obj->id, 'title' => $obj->title, 'completed_count' => (int) $bestRow->completed_count];
+        // Projeto que mais avançou no período (ADR-025): o com mais tarefas concluídas
+        $topProject = null;
+        $best = $tasks->whereNotNull('project_id')->countBy('project_id')->sortDesc();
+        if ($best->isNotEmpty()) {
+            $project = Project::where('user_id', $user->id)->find($best->keys()->first());
+            if ($project) {
+                $topProject = ['id' => $project->id, 'title' => $project->title, 'completed_count' => (int) $best->first()];
             }
         }
 
@@ -160,7 +155,7 @@ class StatsController extends Controller
         }
 
         return $summary + [
-            'top_objective' => $topObjective,
+            'top_project' => $topProject,
             'by_category' => $byCategory,
             'tasks' => $tasks->map(fn ($t) => [
                 'id' => $t->id,

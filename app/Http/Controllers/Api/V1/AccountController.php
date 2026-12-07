@@ -86,14 +86,10 @@ class AccountController extends Controller
                 ->orderBy('created_at')
                 ->get()
                 ->makeHidden(['user_id']),
-            'objectives' => $user->objectives()
-                ->with('tasks:id')
+            // Projetos (ADR-025); cada tarefa diz o seu no project_id
+            'projects' => $user->projects()
                 ->orderBy('created_at')
-                ->get()
-                ->map(fn ($o) => [
-                    ...$o->only(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'progress', 'created_at']),
-                    'task_ids' => $o->tasks->pluck('id'),
-                ]),
+                ->get(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'created_at']),
             // Contadores do Início (ADR-013), com cada registro
             'counters' => $user->counters()
                 ->with('entries:id,counter_id,date,amount,created_at')
@@ -110,7 +106,7 @@ class AccountController extends Controller
 
     /**
      * Exclui a conta e tudo que pertence a ela (tarefas, categorias e
-     * objetivos saem por cascata no banco).
+     * projetos saem por cascata no banco).
      */
     public function destroy(Request $request)
     {

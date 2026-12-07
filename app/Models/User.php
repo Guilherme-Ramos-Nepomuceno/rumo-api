@@ -65,10 +65,10 @@ class User extends Authenticatable
         return $this->hasMany(Category::class);
     }
 
-    /** @return HasMany<Objective, $this> */
-    public function objectives(): HasMany
+    /** @return HasMany<Project, $this> */
+    public function projects(): HasMany
     {
-        return $this->hasMany(Objective::class);
+        return $this->hasMany(Project::class);
     }
 
     /** @return HasMany<Counter, $this> */

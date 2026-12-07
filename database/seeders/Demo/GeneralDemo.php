@@ -4,7 +4,7 @@ namespace Database\Seeders\Demo;
 
 /**
  * Geral: tudo ligado. Um pouco de cada área para ver todas as telas juntas:
- * Kanban, objetivos, contadores, hábitos, energia
+ * Kanban, projetos, contadores, hábitos, energia
  * e seis semanas de histórico em categorias dos quatro quadrantes.
  */
 final class GeneralDemo
@@ -46,19 +46,19 @@ final class GeneralDemo
         $b->task('Enviar declaração do imposto', ['category' => 'Pessoal', 'minutes' => 45, 'day' => -6, 'due' => -2]);
         $b->task('Responder e-mails do fornecedor', ['category' => 'Trabalho', 'minutes' => 20, 'day' => -3, 'due' => -1]);
 
-        // Objetivos
-        $b->objective('Terminar o curso de TypeScript', ['category' => 'Estudo', 'target' => 21], [
+        // Projetos
+        $b->project('Terminar o curso de TypeScript', ['category' => 'Estudo', 'target' => 21], [
             $b->done('Curso de TypeScript — módulo 1', 20, ['category' => 'Estudo', 'minutes' => 60, 'difficulty' => 'easy']),
             $b->done('Curso de TypeScript — módulo 2', 13, ['category' => 'Estudo', 'minutes' => 60, 'difficulty' => 'medium']),
             $b->done('Curso de TypeScript — módulo 3', 6, ['category' => 'Estudo', 'minutes' => 60, 'difficulty' => 'medium']),
             $course,
         ]);
-        $b->objective('Correr 5 km sem parar', ['category' => 'Treino', 'target' => 45, 'description' => 'Três treinos por semana até a corrida de janeiro.'], [
+        $b->project('Correr 5 km sem parar', ['category' => 'Treino', 'target' => 45, 'description' => 'Três treinos por semana até a corrida de janeiro.'], [
             $b->done('Corrida 3 km', 10, ['category' => 'Treino', 'minutes' => 25, 'difficulty' => 'hard']),
             $b->done('Corrida 4 km', 3, ['category' => 'Treino', 'minutes' => 30, 'difficulty' => 'hard']),
             $legs,
         ]);
-        $b->objective('Ler 12 livros no ano', ['category' => 'Estudo', 'target' => 35], [$book]);
+        $b->project('Ler 12 livros no ano', ['category' => 'Estudo', 'target' => 35], [$book]);
 
         // Hábitos
         $walkPattern = 'ssmsxsssfss.sssmss.ss';

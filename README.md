@@ -40,9 +40,9 @@ Cria uma pessoa com a área Geral e uma por área de foco, todas com a senha `Ru
 
 | E-mail | Área | O que tem |
 |--------|------|-----------|
-| `geral@rumo.test` | Geral | Tudo: Kanban, objetivos, três contadores, hábitos, energia e seis semanas de histórico |
+| `geral@rumo.test` | Geral | Tudo: Kanban, projetos, três contadores, hábitos, energia e seis semanas de histórico |
 | `saude@rumo.test` | Saúde | Treinos com etapas, água no Início, alongamento como hábito, energia |
-| `trabalho@rumo.test` | Trabalho | Kanban cheio (em andamento, pausada, atrasadas), três objetivos, seis semanas avaliadas |
+| `trabalho@rumo.test` | Trabalho | Kanban cheio (em andamento, pausada, atrasadas), três projetos, seis semanas avaliadas |
 | `estudo@rumo.test` | Estudo | Categorias por matéria, leitura em páginas no contador, flashcards como hábito |
 | `habitos@rumo.test` | Hábitos | Hábitos de construir ativos e pausados, energia |
 

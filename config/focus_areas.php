@@ -44,7 +44,7 @@ return [
         ],
         'work' => [
             'label' => 'Trabalho',
-            'description' => 'Projetos e entregas no Kanban, com prazos e objetivos.',
+            'description' => 'Projetos e entregas no Kanban, com prazos e projetos.',
             'categories' => [
                 ['label' => 'Projetos', 'icon' => 'FolderOpen', 'quadrant' => 'mental'],
                 ['label' => 'Reuniões', 'icon' => 'Users', 'quadrant' => 'social'],
@@ -72,7 +72,7 @@ return [
         ],
         'general' => [
             'label' => 'Geral',
-            'description' => 'Tudo junto: tarefas, hábitos, contadores e objetivos.',
+            'description' => 'Tudo junto: tarefas, hábitos, contadores e projetos.',
             'categories' => [],
             'system_categories' => ['*'],
             'defaults' => ['tracks_time' => true],
