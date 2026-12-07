@@ -33,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by('register|'.self::clientIp($request)));
         RateLimiter::for('public-share', fn (Request $request) => Limit::perMinute(30)->by('public-share|'.self::clientIp($request)));
         RateLimiter::for('account', fn (Request $request) => Limit::perMinute(5)->by('account|'.$request->user()?->id));
+        // Código de e-mail (ADR-026): poucos envios por hora, e as tentativas
+        // de acertar o código contadas por pessoa, além das 5 por código
+        RateLimiter::for('email-code', fn (Request $request) => Limit::perHour(6)->by('email-code|'.$request->user()?->id));
+        RateLimiter::for('email-confirm', fn (Request $request) => Limit::perMinute(10)->by('email-confirm|'.$request->user()?->id));
     }
 
     /**

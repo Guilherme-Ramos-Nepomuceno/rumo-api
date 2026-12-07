@@ -12,7 +12,8 @@ use Tests\TestCase;
 
 /**
  * Garante, pelas rotas reais (/api/v1) e pelo JWT real, que um usuário não
- * consegue ver, listar, editar ou excluir tarefas de outro usuário.
+ * consegue ver, listar, editar ou excluir tarefas de outro usuário. A tarefa
+ * de fora responde 404, para a API não confirmar que ela existe (ADR-026).
  */
 class TaskAuthorizationTest extends TestCase
 {
@@ -109,7 +110,7 @@ class TaskAuthorizationTest extends TestCase
     {
         $this->actingAsJwt($this->eu)
             ->getJson("/api/v1/tasks/{$this->alheia->id}")
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     // ---------------------------------------------------------------------
@@ -129,7 +130,7 @@ class TaskAuthorizationTest extends TestCase
     {
         $this->actingAsJwt($this->eu)
             ->putJson("/api/v1/tasks/{$this->alheia->id}", ['title' => 'Invadido', 'status' => 'completed'])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $alheia = $this->alheia->fresh();
         $this->assertSame('Tarefa do outro', $alheia->title);
@@ -143,7 +144,7 @@ class TaskAuthorizationTest extends TestCase
                 'actual_difficulty' => 'easy',
                 'actual_satisfaction' => 5,
             ])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertSame('pending', $this->alheia->fresh()->status);
     }
@@ -154,7 +155,7 @@ class TaskAuthorizationTest extends TestCase
 
         $this->actingAsJwt($this->eu)
             ->patchJson("/api/v1/subtasks/{$subtask->id}/tick", ['elapsed_time_increment' => 10])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertFalse($subtask->fresh()->completed);
         $this->assertSame(0, $subtask->fresh()->elapsed_time);
@@ -230,7 +231,7 @@ class TaskAuthorizationTest extends TestCase
     {
         $this->actingAsJwt($this->eu)
             ->deleteJson("/api/v1/tasks/{$this->alheia->id}")
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertModelExists($this->alheia);
     }

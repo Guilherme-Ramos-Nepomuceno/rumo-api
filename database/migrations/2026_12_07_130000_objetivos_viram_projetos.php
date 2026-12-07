@@ -70,7 +70,7 @@ return new class extends Migration
     /**
      * Cada tarefa fica no objetivo mais recente a que estava ligada.
      *
-     * @param  Collection<int, \stdClass>  $links  task_id e objective_id
+     * @param  Collection<int, stdClass>  $links  task_id e objective_id
      */
     private function moveLinks(Collection $links): void
     {

@@ -366,14 +366,14 @@ class TaskController extends Controller
     }
 
     /**
-     * Projeto da própria pessoa (ADR-025): o id de um projeto alheio é
-     * recusado como inexistente.
+     * Um projeto em que a pessoa está (ADR-025, ADR-026): o id de um projeto
+     * de fora é recusado como inexistente.
      *
      * @return array<int, mixed>
      */
     private function ownProject(Request $request): array
     {
-        return ['nullable', 'uuid', Rule::exists('projects', 'id')->where('user_id', $request->user()->id)];
+        return ['nullable', 'uuid', Rule::exists('project_members', 'project_id')->where('user_id', $request->user()->id)];
     }
 
     public function reorder(Request $request)

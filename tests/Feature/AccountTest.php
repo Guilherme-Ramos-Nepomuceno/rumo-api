@@ -60,32 +60,15 @@ class AccountTest extends TestCase
         $this->assertSame('Ana Souza', $this->user->fresh()->name);
     }
 
-    public function test_trocar_o_email_exige_a_senha_atual(): void
+    /** O e-mail só muda pelo código no e-mail novo (ADR-026; EmailConfirmationTest). */
+    public function test_editar_o_perfil_nao_troca_o_email(): void
     {
         $this->actingAsJwt($this->user)
-            ->patchJson('/api/v1/account', ['email' => 'nova@example.com'])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.current_password.0', 'Informe a senha atual.');
-        $this->actingAsJwt($this->user)
-            ->patchJson('/api/v1/account', ['email' => 'nova@example.com', 'current_password' => 'errada'])
-            ->assertUnprocessable();
+            ->patchJson('/api/v1/account', ['name' => 'Ana B', 'email' => 'nova@example.com', 'current_password' => self::SENHA])
+            ->assertOk()
+            ->assertJsonPath('user.email', 'ana@example.com');
 
         $this->assertSame('ana@example.com', $this->user->fresh()->email);
-
-        $this->actingAsJwt($this->user)
-            ->patchJson('/api/v1/account', ['email' => 'nova@example.com', 'current_password' => self::SENHA])
-            ->assertOk()
-            ->assertJsonPath('user.email', 'nova@example.com');
-    }
-
-    public function test_nao_troca_para_um_email_de_outra_conta(): void
-    {
-        User::factory()->create(['email' => 'outra@example.com']);
-
-        $this->actingAsJwt($this->user)
-            ->patchJson('/api/v1/account', ['email' => 'outra@example.com', 'current_password' => self::SENHA])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'Este e-mail já está cadastrado.');
     }
 
     // ---------------------------------------------------------------------

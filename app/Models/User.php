@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 /**
  * @property list<string>|null $focus_areas áreas escolhidas, na ordem (ADR-009)
+ * @property Carbon|null $email_verified_at quando o e-mail foi confirmado por código (ADR-026)
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -43,6 +45,17 @@ class User extends Authenticatable
             'onboarded_at' => 'datetime',
             'rate_difficulty' => 'boolean',
         ];
+    }
+
+    /**
+     * O que o front recebe da conta: nome, e-mail e se o e-mail já foi
+     * confirmado por código (ADR-026).
+     *
+     * @return array{name: string, email: string, email_verified: bool}
+     */
+    public function summary(): array
+    {
+        return ['name' => $this->name, 'email' => $this->email, 'email_verified' => $this->email_verified_at !== null];
     }
 
     /**

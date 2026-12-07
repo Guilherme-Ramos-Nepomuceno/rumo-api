@@ -36,6 +36,14 @@ class Project extends Model
         'target_date' => 'date',
     ];
 
+    protected static function booted(): void
+    {
+        // Quem cria o projeto é dono dele (ADR-026)
+        static::created(function (Project $project) {
+            $project->members()->create(['user_id' => $project->user_id, 'role' => ProjectMember::OWNER]);
+        });
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -46,6 +54,12 @@ class Project extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /** @return HasMany<ProjectMember, $this> */
+    public function members(): HasMany
+    {
+        return $this->hasMany(ProjectMember::class);
     }
 
     /** @return HasMany<Task, $this> */

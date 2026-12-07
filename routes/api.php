@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\FocusAreaController;
 use App\Http\Controllers\Api\V1\HabitCheckinController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\LlmSettingsController;
+use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\PublicShareController;
 use App\Http\Controllers\Api\V1\RatingController;
@@ -39,11 +40,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
 
+        // E-mail confirmado por código (ADR-026): pedir o código e conferir
+        Route::post('/auth/email/code', [AuthController::class, 'sendEmailCode'])->middleware('throttle:email-code');
+        Route::post('/auth/email/verify', [AuthController::class, 'verifyEmail'])->middleware('throttle:email-confirm');
+
         // Conta: o que pede a senha atual tem limite próprio, contra adivinhação
         // da senha a partir de uma sessão roubada
         Route::get('/account/export', [AccountController::class, 'export']);
+        Route::post('/account/email/confirm', [AccountController::class, 'confirmEmailChange'])->middleware('throttle:email-confirm');
         Route::middleware('throttle:account')->group(function () {
             Route::patch('/account', [AccountController::class, 'update']);
+            // Trocar o e-mail: a senha atual e um código no e-mail novo (ADR-026)
+            Route::post('/account/email', [AccountController::class, 'requestEmailChange'])->middleware('throttle:email-code');
             Route::put('/account/password', [AccountController::class, 'updatePassword']);
             Route::delete('/account', [AccountController::class, 'destroy']);
         });
@@ -70,8 +78,13 @@ Route::prefix('v1')->group(function () {
         // Subtasks
         Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
 
-        // Projetos (ADR-025): a tarefa entra no projeto pelo project_id dela
+        // Projetos (ADR-025): a tarefa entra no projeto pelo project_id dela.
+        // Quem vê e quem mexe: WorkAccess, pelas policies (ADR-026)
         Route::apiResource('projects', ProjectController::class);
+
+        // Avisos do sino (ADR-026)
+        Route::get('/notices', [NoticeController::class, 'index']);
+        Route::post('/notices/read', [NoticeController::class, 'readAll']);
 
         // Categories
         Route::get('/categories', [CategoryController::class, 'index']);

@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
+use App\Models\Notice;
+use App\Models\User;
 use App\Services\JwtService;
 use App\Support\PasswordRules;
 use Illuminate\Http\Request;
@@ -21,25 +24,64 @@ class AccountController extends Controller
     {
         $user = $request->user();
 
+        // O e-mail não muda por aqui: a troca pede um código no e-mail novo
+        // (requestEmailChange e confirmEmailChange, ADR-026)
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'current_password' => 'nullable|string|max:255',
         ], [
             'name.required' => 'Informe seu nome.',
-            'email.required' => 'Informe seu e-mail.',
+        ]);
+
+        $user->update($data);
+
+        return response()->json(['user' => $user->summary()]);
+    }
+
+    /**
+     * Pede a troca do e-mail de login: confere a senha atual e manda um código
+     * para o e-mail novo. Até o código voltar, o e-mail da conta não muda.
+     */
+    public function requestEmailChange(Request $request, EmailConfirmation $confirmation)
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'current_password' => 'nullable|string|max:255',
+        ], [
+            'email.required' => 'Informe o e-mail novo.',
             'email.email' => 'Informe um e-mail válido.',
             'email.unique' => 'Este e-mail já está cadastrado.',
         ]);
 
-        // Trocar o e-mail muda o login: exige a senha atual
-        if (isset($data['email']) && $data['email'] !== $user->email) {
-            $this->ensurePassword($user, $data['current_password'] ?? null);
+        if (mb_strtolower($data['email']) === mb_strtolower($user->email)) {
+            throw ValidationException::withMessages(['email' => 'Este já é o e-mail da sua conta.']);
         }
 
-        $user->update(collect($data)->only(['name', 'email'])->all());
+        // Trocar o e-mail muda o login: exige a senha atual
+        $this->ensurePassword($user, $data['current_password'] ?? null);
 
-        return response()->json(['user' => ['name' => $user->name, 'email' => $user->email]]);
+        $confirmation->send($user, $data['email'], EmailConfirmation::CHANGE);
+
+        return response()->json(['email' => $data['email']], 202);
+    }
+
+    /** Troca o e-mail pelo que o código confirmou; ele já fica confirmado. */
+    public function confirmEmailChange(Request $request, EmailConfirmation $confirmation)
+    {
+        $data = $request->validate(...AuthController::codeRules());
+        $user = $request->user();
+
+        $email = $confirmation->confirm($user, $data['code'], EmailConfirmation::CHANGE);
+
+        // Alguém pode ter criado uma conta com ele enquanto o código estava no caminho
+        if (User::where('email', $email)->whereKeyNot($user->id)->exists()) {
+            throw ValidationException::withMessages(['code' => 'Este e-mail já está cadastrado.']);
+        }
+
+        $user->forceFill(['email' => $email, 'email_verified_at' => now()])->save();
+
+        return response()->json(['user' => $user->summary()]);
     }
 
     public function updatePassword(Request $request)
@@ -77,6 +119,7 @@ class AccountController extends Controller
             'profile' => [
                 'name' => $user->name,
                 'email' => $user->email,
+                'email_verified_at' => $user->email_verified_at?->toIso8601String(),
                 'created_at' => $user->created_at?->toIso8601String(),
             ],
             'categories' => $user->categories()
@@ -90,6 +133,10 @@ class AccountController extends Controller
             'projects' => $user->projects()
                 ->orderBy('created_at')
                 ->get(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'created_at']),
+            // Avisos do sino (ADR-026)
+            'notices' => Notice::where('user_id', $user->id)
+                ->orderBy('created_at')
+                ->get(['id', 'kind', 'text', 'link', 'read_at', 'created_at']),
             // Contadores do Início (ADR-013), com cada registro
             'counters' => $user->counters()
                 ->with('entries:id,counter_id,date,amount,created_at')

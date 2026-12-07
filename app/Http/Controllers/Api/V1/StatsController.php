@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Counter;
 use App\Models\CounterEntry;
 use App\Models\HabitCheckin;
-use App\Models\Project;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +140,7 @@ class StatsController extends Controller
         $topProject = null;
         $best = $tasks->whereNotNull('project_id')->countBy('project_id')->sortDesc();
         if ($best->isNotEmpty()) {
-            $project = Project::where('user_id', $user->id)->find($best->keys()->first());
+            $project = WorkAccess::projects($user)->find($best->keys()->first());
             if ($project) {
                 $topProject = ['id' => $project->id, 'title' => $project->title, 'completed_count' => (int) $best->first()];
             }

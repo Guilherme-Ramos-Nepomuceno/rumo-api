@@ -2,24 +2,26 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 
 /**
  * Projetos (ADR-025). A tarefa entra e sai de um projeto pelo `project_id`
  * dela (POST e PUT /tasks); aqui ficam o projeto e o resumo calculado.
- * Projeto de outra pessoa responde 404, nunca 403: não confirma que existe.
+ * Quem está fora do projeto recebe 404, nunca 403: não confirma que existe.
+ * Quem vê e quem mexe é decidido pela ProjectPolicy (ADR-026).
  */
 class ProjectController extends Controller
 {
     public function index(Request $request)
     {
-        $projects = $request->user()
-            ->projects()
+        $projects = WorkAccess::projects($request->user())
             ->with(['category', 'tasks:id,project_id,status,elapsed_time', 'tasks.subtasks:id,task_id,completed'])
             ->orderBy('created_at', 'desc')
             ->get();
@@ -27,9 +29,9 @@ class ProjectController extends Controller
         return ProjectResource::collection($projects);
     }
 
-    public function show(Request $request, Project $project)
+    public function show(Project $project)
     {
-        $this->ensureOwn($request, $project);
+        Gate::authorize('view', $project);
 
         $project->load(['category', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(['category', 'subtasks'])]);
 
@@ -53,7 +55,7 @@ class ProjectController extends Controller
 
     public function update(Request $request, Project $project)
     {
-        $this->ensureOwn($request, $project);
+        Gate::authorize('update', $project);
 
         $data = $request->validate([
             'title' => 'sometimes|string|max:255',
@@ -63,23 +65,23 @@ class ProjectController extends Controller
             'status' => 'in:'.Project::STATUSES_RULE,
         ]);
 
+        // Concluir, arquivar e reativar é dos donos
+        if (isset($data['status']) && $data['status'] !== $project->status) {
+            Gate::authorize('manage', $project);
+        }
+
         $project->update($data);
 
         return new ProjectResource($project->load(['category', 'tasks.subtasks']));
     }
 
     /** As tarefas ficam, só sem projeto (a chave estrangeira anula o vínculo). */
-    public function destroy(Request $request, Project $project)
+    public function destroy(Project $project)
     {
-        $this->ensureOwn($request, $project);
+        Gate::authorize('delete', $project);
         $project->delete();
 
         return response()->json(null, 204);
-    }
-
-    private function ensureOwn(Request $request, Project $project): void
-    {
-        abort_unless($project->user_id === $request->user()->id, 404);
     }
 
     private function full(Project $project): ProjectResource

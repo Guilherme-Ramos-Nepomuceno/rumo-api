@@ -9,7 +9,29 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 ### Endpoints
 - `POST /auth/register`: Criação de novo usuário.
 - `POST /auth/login`: Autenticação e retorno de Bearer Token.
-- `GET /auth/me`: Retorna os dados do usuário autenticado.
+- `GET /auth/me`: Retorna os dados do usuário autenticado: `name`, `email` e `email_verified`.
+- `POST /auth/email/code` e `POST /auth/email/verify` (`{ code }`): o código de 6 números que confirma o e-mail da conta (ADR-026). O cadastro já manda o primeiro.
+- `POST /account/email` (`{ email, current_password }`) e `POST /account/email/confirm` (`{ code }`): trocar o e-mail; a conta só muda com o código que chegou no e-mail novo. `PATCH /account` só muda o nome.
+
+### E-mail confirmado (ADR-026)
+
+- Quem cria e confere o código é `App\Account\EmailConfirmation`: 6 números, 15 minutos, 5 tentativas por código, outro só depois de um minuto (o novo apaga o anterior). Limitadores por pessoa: `email-code` (6 envios por hora) e `email-confirm` (10 tentativas por minuto).
+- No banco (`email_codes`) fica só o HMAC do código, um pendente por pessoa. O código nunca volta na resposta nem vai para o log.
+- Nada fica bloqueado sem o e-mail confirmado; aceitar convite vai exigir.
+
+---
+
+## Quem vê e quem mexe (ADR-026)
+
+- `App\Access\WorkAccess` é a regra única: a tarefa é de quem a criou e dos membros do projeto dela (`project_members`, papel `owner` ou `member`); o projeto, dos membros. Excluir tarefa é de quem criou ou de um dono do projeto; mudar o status e excluir o projeto, só dos donos.
+- As rotas usam a regra pelas policies (`TaskPolicy`, `ProjectPolicy`) e por `WorkAccess::tasks()`/`projects()`. Quem está fora recebe **404** em toda rota de tarefa, etapa e projeto; quem está dentro e não pode a ação recebe 403.
+- Kanban, Histórico, Revisão, sequência, reordenar e limpar continuam só com o que a própria pessoa criou (rotina pessoal).
+- Quem cria o projeto vira dono (`Project::created`).
+
+## Avisos (ADR-026)
+
+- `GET /notices`: `{ data, unread_count }`, os 30 mais recentes da pessoa (`kind`, `text`, `link`, `read_at`, `created_at`). `POST /notices/read` marca todos como vistos (204).
+- Quem cria é `App\Notices\Notifier::notify($pessoa, $tipo, $frase, $link)`; o link é sempre um caminho do app.
 
 ---
 

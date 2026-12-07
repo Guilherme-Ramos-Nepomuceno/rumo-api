@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\JwtService;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function register(Request $request)
+    public function register(Request $request, EmailConfirmation $confirmation)
     {
         $request->validate([
             'name' => 'required|string|max:255',
@@ -31,6 +32,10 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
+
+        // A conta nasce com o e-mail por confirmar (ADR-026). Se o envio falhar,
+        // a conta fica: a pessoa pede outro código na tela seguinte.
+        rescue(fn () => $confirmation->send($user, $user->email, EmailConfirmation::VERIFY));
 
         return $this->sessionResponse($user);
     }
@@ -53,16 +58,53 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
+        return response()->json($request->user()->summary());
+    }
+
+    /** Manda um código para o e-mail da conta, se ele ainda não foi confirmado. */
+    public function sendEmailCode(Request $request, EmailConfirmation $confirmation)
+    {
+        $user = $request->user();
+        if ($user->email_verified_at === null) {
+            $confirmation->send($user, $user->email, EmailConfirmation::VERIFY);
+        }
+
+        return response()->json(['user' => $user->summary()], 202);
+    }
+
+    /** Confirma o e-mail da conta com o código que chegou nele. */
+    public function verifyEmail(Request $request, EmailConfirmation $confirmation)
+    {
+        $data = $request->validate(...self::codeRules());
         $user = $request->user();
 
-        return response()->json(['name' => $user->name, 'email' => $user->email]);
+        if ($user->email_verified_at === null) {
+            $email = $confirmation->confirm($user, $data['code'], EmailConfirmation::VERIFY);
+            abort_unless($email === $user->email, 422, 'Este código era de outro e-mail. Peça outro.');
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return response()->json(['user' => $user->summary()]);
+    }
+
+    /**
+     * Regras do código de 6 dígitos, para a confirmação e a troca de e-mail.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    public static function codeRules(): array
+    {
+        return [
+            ['code' => ['required', 'string', 'regex:/^[0-9]{6}$/']],
+            ['code.required' => 'Informe o código.', 'code.regex' => 'O código tem 6 números.'],
+        ];
     }
 
     private function sessionResponse(User $user)
     {
         return response()
             ->json([
-                'user' => ['name' => $user->name, 'email' => $user->email],
+                'user' => $user->summary(),
             ])
             ->withCookie(app(JwtService::class)->sessionCookie($user));
     }
