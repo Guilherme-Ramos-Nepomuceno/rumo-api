@@ -37,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
         // de acertar o código contadas por pessoa, além das 5 por código
         RateLimiter::for('email-code', fn (Request $request) => Limit::perHour(6)->by('email-code|'.$request->user()?->id));
         RateLimiter::for('email-confirm', fn (Request $request) => Limit::perMinute(10)->by('email-confirm|'.$request->user()?->id));
+        // Convites (ADR-026): quem convida em massa e quem tenta adivinhar o token
+        RateLimiter::for('invites', fn (Request $request) => Limit::perHour(30)->by('invites|'.$request->user()?->id));
+        RateLimiter::for('invite-lookup', fn (Request $request) => Limit::perMinute(30)->by('invite-lookup|'.self::clientIp($request)));
+        RateLimiter::for('invite-accept', fn (Request $request) => Limit::perMinute(10)->by('invite-accept|'.$request->user()?->id));
     }
 
     /**

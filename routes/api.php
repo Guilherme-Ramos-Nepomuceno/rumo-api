@@ -8,9 +8,12 @@ use App\Http\Controllers\Api\V1\EnergyController;
 use App\Http\Controllers\Api\V1\FocusAreaController;
 use App\Http\Controllers\Api\V1\HabitCheckinController;
 use App\Http\Controllers\Api\V1\HabitController;
+use App\Http\Controllers\Api\V1\InviteController;
 use App\Http\Controllers\Api\V1\LlmSettingsController;
 use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ProjectInviteController;
+use App\Http\Controllers\Api\V1\ProjectMemberController;
 use App\Http\Controllers\Api\V1\PublicShareController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\ShareLinkController;
@@ -33,6 +36,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/public/shares/{token}', [PublicShareController::class, 'show'])
         ->where('token', '[0-9a-f]{32}')
         ->middleware('throttle:public-share');
+
+    // Convite (ADR-026): o que o link mostra a quem ainda não entrou. O token
+    // vai no corpo, nunca na URL (ADR-022)
+    Route::post('/public/invites/lookup', [InviteController::class, 'preview'])->middleware('throttle:invite-lookup');
 
     // Protected Routes
     Route::middleware(['jwt.auth'])->group(function () {
@@ -82,9 +89,28 @@ Route::prefix('v1')->group(function () {
         // Quem vê e quem mexe: WorkAccess, pelas policies (ADR-026)
         Route::apiResource('projects', ProjectController::class);
 
+        // Membros e convites do projeto (ADR-026)
+        Route::scopeBindings()->group(function () {
+            Route::get('/projects/{project}/members', [ProjectMemberController::class, 'index']);
+            Route::patch('/projects/{project}/members/{member}', [ProjectMemberController::class, 'update']);
+            Route::delete('/projects/{project}/members/{member}', [ProjectMemberController::class, 'destroy']);
+            Route::post('/projects/{project}/invites', [ProjectInviteController::class, 'store'])->middleware('throttle:invites');
+            Route::post('/projects/{project}/invites/{invite}/resend', [ProjectInviteController::class, 'resend'])->middleware('throttle:invites');
+            Route::delete('/projects/{project}/invites/{invite}', [ProjectInviteController::class, 'destroy']);
+        });
+
+        // O lado de quem foi convidado: pelo link (token no corpo) ou pelos avisos
+        Route::get('/invites', [InviteController::class, 'mine']);
+        Route::post('/invites/lookup', [InviteController::class, 'lookup'])->middleware('throttle:invite-lookup');
+        Route::post('/invites/accept', [InviteController::class, 'acceptByToken'])->middleware('throttle:invite-accept');
+        Route::post('/invites/{invite}/accept', [InviteController::class, 'accept'])->whereUuid('invite')->middleware('throttle:invite-accept');
+        Route::post('/invites/{invite}/decline', [InviteController::class, 'decline'])->whereUuid('invite');
+
         // Avisos do sino (ADR-026)
         Route::get('/notices', [NoticeController::class, 'index']);
         Route::post('/notices/read', [NoticeController::class, 'readAll']);
+        Route::get('/settings/notices', [NoticeController::class, 'settings']);
+        Route::put('/settings/notices', [NoticeController::class, 'updateSettings']);
 
         // Categories
         Route::get('/categories', [CategoryController::class, 'index']);

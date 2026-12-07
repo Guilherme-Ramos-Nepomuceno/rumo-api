@@ -33,7 +33,7 @@ class StatsController extends Controller
         $endDate = Carbon::parse($validated['end_date'] ?? now($tz)->toDateString(), $tz)->endOfDay()->utc();
         $categoryId = Category::resolveId($validated['category_id'] ?? null);
 
-        $query = $user->tasks()
+        $query = WorkAccess::personalTasks($user)
             ->where('status', 'completed')
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$startDate, $endDate]);
@@ -108,7 +108,7 @@ class StatsController extends Controller
     /** Números de um período; com detalhes, também as tarefas, as categorias e o projeto que mais avançou. */
     private function reviewSummary($user, Carbon $start, Carbon $end, string $tz, bool $details): array
     {
-        $tasks = $user->tasks()
+        $tasks = WorkAccess::personalTasks($user)
             ->where('status', 'completed')
             ->whereBetween('completed_at', [$start->copy()->utc(), $end->copy()->utc()])
             ->select('id', 'title', 'category_id', 'project_id', 'elapsed_time', 'estimated_time', 'tracks_time',
@@ -212,7 +212,7 @@ class StatsController extends Controller
             'category_id' => 'nullable|string|max:255',
         ]);
 
-        $query = $user->tasks()
+        $query = WorkAccess::personalTasks($user)
             ->where('status', 'completed')
             ->where('elapsed_time', '>', 0)
             ->where('estimated_time', '>', 0)

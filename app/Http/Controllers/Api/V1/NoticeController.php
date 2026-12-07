@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /**
  * Avisos do sino (ADR-026): os 30 mais recentes da pessoa e quantos ela ainda
  * não viu. Abrir a lista marca todos como vistos. Quem cria é o Notifier.
+ * O resumo diário por e-mail (notices:digest) pode ser desligado aqui.
  */
 class NoticeController extends Controller
 {
@@ -38,5 +39,18 @@ class NoticeController extends Controller
         Notice::where('user_id', $request->user()->id)->whereNull('read_at')->update(['read_at' => now()]);
 
         return response()->json(null, 204);
+    }
+
+    public function settings(Request $request)
+    {
+        return response()->json(['digest' => $request->user()->notice_digest]);
+    }
+
+    public function updateSettings(Request $request)
+    {
+        $data = $request->validate(['digest' => 'required|boolean']);
+        $request->user()->forceFill(['notice_digest' => $data['digest']])->save();
+
+        return response()->json(['digest' => $request->user()->notice_digest]);
     }
 }

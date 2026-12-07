@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CategoryResource;
 use App\Http\Resources\TaskResource;
@@ -38,7 +39,7 @@ class TaskController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $tasks = $user->tasks()
+        $tasks = WorkAccess::personalTasks($user)
             ->with(['category', 'subtasks'])
             ->where('status', '!=', 'completed')
             ->orderBy('order')
@@ -46,7 +47,7 @@ class TaskController extends Controller
 
         // Inclui as do sistema: há tarefas nelas, e sem isso o app mostra o id cru.
         $categories = Category::visibleTo($user)->get();
-        $activityCount = $user->tasks()->where('status', 'completed')->count();
+        $activityCount = WorkAccess::personalTasks($user)->where('status', 'completed')->count();
 
         return response()->json([
             'data' => TaskResource::collection($tasks),
@@ -67,7 +68,7 @@ class TaskController extends Controller
             'quadrant' => ['nullable', Rule::in(Category::QUADRANTS)],
         ]);
 
-        $query = $request->user()->tasks()
+        $query = WorkAccess::personalTasks($request->user())
             ->where('status', 'completed');
 
         if (! empty($validated['q'])) {
@@ -404,7 +405,7 @@ class TaskController extends Controller
 
     public function clear(Request $request)
     {
-        $request->user()->tasks()->delete();
+        WorkAccess::personalTasks($request->user())->delete();
 
         return response()->json(['message' => 'All tasks cleared successfully'], 200);
     }

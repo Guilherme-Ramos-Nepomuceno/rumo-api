@@ -7,7 +7,7 @@ Este módulo contém os controladores responsáveis pela interface de comunicaç
 JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastro têm rate limit por IP.
 
 ### Endpoints
-- `POST /auth/register`: Criação de novo usuário.
+- `POST /auth/register`: Criação de novo usuário. Com `invite_token` (o token do link do convite), o e-mail é o do convite e o que vier no pedido é ignorado (ADR-026).
 - `POST /auth/login`: Autenticação e retorno de Bearer Token.
 - `GET /auth/me`: Retorna os dados do usuário autenticado: `name`, `email` e `email_verified`.
 - `POST /auth/email/code` e `POST /auth/email/verify` (`{ code }`): o código de 6 números que confirma o e-mail da conta (ADR-026). O cadastro já manda o primeiro.
@@ -17,21 +17,34 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 
 - Quem cria e confere o código é `App\Account\EmailConfirmation`: 6 números, 15 minutos, 5 tentativas por código, outro só depois de um minuto (o novo apaga o anterior). Limitadores por pessoa: `email-code` (6 envios por hora) e `email-confirm` (10 tentativas por minuto).
 - No banco (`email_codes`) fica só o HMAC do código, um pendente por pessoa. O código nunca volta na resposta nem vai para o log.
-- Nada fica bloqueado sem o e-mail confirmado; aceitar convite vai exigir.
+- Nada fica bloqueado sem o e-mail confirmado, a não ser aceitar convite.
 
 ---
 
 ## Quem vê e quem mexe (ADR-026)
 
-- `App\Access\WorkAccess` é a regra única: a tarefa é de quem a criou e dos membros do projeto dela (`project_members`, papel `owner` ou `member`); o projeto, dos membros. Excluir tarefa é de quem criou ou de um dono do projeto; mudar o status e excluir o projeto, só dos donos.
+- `App\Access\WorkAccess` é a regra única: a tarefa sem projeto é de quem a criou; a tarefa num projeto é dos membros dele (`project_members`, papel `owner` ou `member`), e quem sai deixa lá as que criou. O projeto é dos membros. Excluir tarefa é de quem criou (ainda membro) ou de um dono do projeto; mudar o status, excluir o projeto e cuidar dos membros, só dos donos.
 - As rotas usam a regra pelas policies (`TaskPolicy`, `ProjectPolicy`) e por `WorkAccess::tasks()`/`projects()`. Quem está fora recebe **404** em toda rota de tarefa, etapa e projeto; quem está dentro e não pode a ação recebe 403.
-- Kanban, Histórico, Revisão, sequência, reordenar e limpar continuam só com o que a própria pessoa criou (rotina pessoal).
-- Quem cria o projeto vira dono (`Project::created`).
+- Kanban, Histórico, Revisão, sequência e limpar usam `WorkAccess::personalTasks()`: o que a pessoa criou, sem o que ficou num projeto de onde ela saiu.
+- Quem cria o projeto vira dono (`Project::created`). O projeto responde também `member_count` e `my_role` (o papel de quem pediu).
+
+## Convites e membros (ADR-026)
+
+- `GET /projects/{id}/members`: `{ my_role, members, invites }`. Todo membro vê quem está (nome, e-mail, papel, `sees_messages_since`) e os convites pendentes (sem o link).
+- `POST /projects/{id}/invites` (`{ emails: [...], role?, full_history? }`, até 10): todo membro convida membro; só dono convida dono (403). Quem já está no projeto é recusado (422). Convidar de novo o mesmo e-mail cancela o convite anterior. A resposta traz o `link` de cada convite, a única vez que ele aparece; no banco fica só o hash do token. Vence em 7 dias.
+- `POST /projects/{id}/invites/{convite}/resend` (link novo; o anterior para de valer) e `DELETE /projects/{id}/invites/{convite}` (cancela): de quem convidou ou de um dono.
+- `PATCH /projects/{id}/members/{membro}` (`{ role }` ou `{ full_history: true }`): só donos. O projeto nunca fica sem dono (422), e o histórico da conversa só abre.
+- `DELETE /projects/{id}/members/{membro}`: a si mesmo é sair (qualquer membro, menos o último dono ou quem está sozinho, 422); outra pessoa, só um dono remove, e ela recebe um aviso.
+- O lado de quem foi convidado, com o token **no corpo**, nunca na URL (ADR-022): `POST /public/invites/lookup` (sem login: `state`, nome do projeto, quem convidou, e-mail com o meio escondido e `has_account`), `POST /invites/lookup` (logado: `for_you` e `email_verified`; para outro e-mail, nada do projeto) e `POST /invites/accept`. Aceitar pede estar logado com o e-mail do convite, já confirmado (403); convite vencido, usado, cancelado ou recusado responde 410.
+- `GET /invites`: os convites pendentes para o e-mail confirmado da pessoa; `POST /invites/{id}/accept` e `POST /invites/{id}/decline`.
+- `DELETE /account` é recusado (422) se a pessoa é a única dona de um projeto com mais gente. Ao excluir, o projeto em grupo que ela criou e as tarefas dela nele passam para o dono mais antigo que fica (`Membership::handOverBeforeDeletion`).
 
 ## Avisos (ADR-026)
 
 - `GET /notices`: `{ data, unread_count }`, os 30 mais recentes da pessoa (`kind`, `text`, `link`, `read_at`, `created_at`). `POST /notices/read` marca todos como vistos (204).
 - Quem cria é `App\Notices\Notifier::notify($pessoa, $tipo, $frase, $link)`; o link é sempre um caminho do app.
+- Tipos: `convite` (para quem já tem conta confirmada com o e-mail convidado), `convite_aceito` (para quem convidou) e `membro_removido`.
+- Resumo diário por e-mail (`php artisan rumo:resumo-avisos`, agendado às 8h de Brasília em `routes/console.php`): um e-mail por pessoa com os avisos não vistos que ainda não foram por e-mail (`notices.emailed_at`), só para e-mail confirmado. `GET`/`PUT /settings/notices` (`{ digest }`) liga e desliga. Sem quem rode o agendador (no Render, um Cron Job com `php artisan schedule:run`), o resumo não sai.
 
 ---
 

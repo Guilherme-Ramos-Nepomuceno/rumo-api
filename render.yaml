@@ -4,6 +4,7 @@
 # Preencha no painel (sync: false) antes do primeiro deploy:
 #   APP_KEY            → gere com: php artisan key:generate --show
 #   FRONT_PROXY_SECRET → o mesmo valor de API_PROXY_SECRET no projeto da Vercel
+#   FRONT_URL          → endereço do front, para os links do convite por e-mail
 #
 # Os planos "free" servem para testar: o serviço hiberna sem uso e o banco
 # gratuito expira. Troque os planos antes de ter usuários reais.
@@ -31,6 +32,8 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONT_PROXY_SECRET
+        sync: false
+      - key: FRONT_URL
         sync: false
       # O balanceador do Render preenche o X-Forwarded-For
       - key: TRUSTED_PROXIES

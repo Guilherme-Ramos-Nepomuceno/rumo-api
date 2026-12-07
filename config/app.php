@@ -55,6 +55,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Endereço do front, para os links que saem por e-mail (convite e resumo
+    | dos avisos, ADR-026). Sem barra no fim.
+    */
+
+    'front_url' => rtrim((string) env('FRONT_URL', 'http://localhost:3100'), '/'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

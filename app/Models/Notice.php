@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * para onde ele leva. Quem cria é App\Notices\Notifier.
  *
  * @property Carbon|null $read_at
+ * @property Carbon|null $emailed_at quando foi no resumo diário por e-mail
  * @property Carbon $created_at
  */
 class Notice extends Model
@@ -21,5 +22,6 @@ class Notice extends Model
 
     protected $casts = [
         'read_at' => 'datetime',
+        'emailed_at' => 'datetime',
     ];
 }

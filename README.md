@@ -158,6 +158,7 @@ Endurecimento de segurança abrangente, implementado a partir dos achados de um 
 - `POST /auth/login`: 5 tentativas por minuto por IP (limitador `login`)
 - `POST /auth/register`: 10 cadastros por hora por IP (limitador `register`)
 - Código de e-mail (ADR-026): 6 envios por hora (`email-code`) e 10 tentativas por minuto (`email-confirm`), por pessoa, além das 5 tentativas por código
+- Convites (ADR-026): 30 por hora por pessoa (`invites`), 30 consultas de link por minuto por IP (`invite-lookup`) e 10 aceites por minuto por pessoa (`invite-accept`)
 - Os limitadores são nomeados (`AppServiceProvider`) para que um não gaste a cota do outro
 - Impacto: impede força bruta de senha e criação de contas em massa
 

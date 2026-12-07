@@ -4,16 +4,26 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
+use App\Models\ProjectInvite;
 use App\Models\User;
+use App\Projects\Invitations;
 use App\Services\JwtService;
 use App\Support\PasswordRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
     public function register(Request $request, EmailConfirmation $confirmation)
     {
+        // Pelo link do convite (ADR-026), o e-mail é o do convite: a pessoa não
+        // escolhe outro, e a tela nem recebe o e-mail inteiro
+        $invite = $request->filled('invite_token') ? $this->pendingInvite((string) $request->input('invite_token')) : null;
+        if ($invite) {
+            $request->merge(['email' => $invite->email]);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
@@ -23,7 +33,7 @@ class AuthController extends Controller
                 'name.required' => 'Informe seu nome.',
                 'email.required' => 'Informe seu e-mail.',
                 'email.email' => 'Informe um e-mail válido.',
-                'email.unique' => 'Este e-mail já está cadastrado.',
+                'email.unique' => $invite ? 'Já existe uma conta com este e-mail. Entre com ela para aceitar o convite.' : 'Este e-mail já está cadastrado.',
                 ...PasswordRules::messages(),
             ]);
 
@@ -38,6 +48,16 @@ class AuthController extends Controller
         rescue(fn () => $confirmation->send($user, $user->email, EmailConfirmation::VERIFY));
 
         return $this->sessionResponse($user);
+    }
+
+    private function pendingInvite(string $token): ProjectInvite
+    {
+        $invite = Invitations::findByToken($token);
+        if (! $invite || $invite->state() !== ProjectInvite::PENDING) {
+            throw ValidationException::withMessages(['invite_token' => 'Este convite não vale mais. Peça outro a quem convidou.']);
+        }
+
+        return $invite;
     }
 
     public function login(Request $request)

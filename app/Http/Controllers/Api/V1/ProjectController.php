@@ -22,7 +22,7 @@ class ProjectController extends Controller
     public function index(Request $request)
     {
         $projects = WorkAccess::projects($request->user())
-            ->with(['category', 'tasks:id,project_id,status,elapsed_time', 'tasks.subtasks:id,task_id,completed'])
+            ->with(['category', 'members:id,project_id,user_id,role', 'tasks:id,project_id,status,elapsed_time', 'tasks.subtasks:id,task_id,completed'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -33,7 +33,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $project->load(['category', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(['category', 'subtasks'])]);
+        $project->load(['category', 'members', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(['category', 'subtasks'])]);
 
         return $this->full($project);
     }
@@ -50,7 +50,7 @@ class ProjectController extends Controller
 
         $project = $request->user()->projects()->create($data);
 
-        return (new ProjectResource($project->load(['category', 'tasks.subtasks'])))->response()->setStatusCode(201);
+        return (new ProjectResource($project->load(['category', 'members', 'tasks.subtasks'])))->response()->setStatusCode(201);
     }
 
     public function update(Request $request, Project $project)
@@ -72,7 +72,7 @@ class ProjectController extends Controller
 
         $project->update($data);
 
-        return new ProjectResource($project->load(['category', 'tasks.subtasks']));
+        return new ProjectResource($project->load(['category', 'members', 'tasks.subtasks']));
     }
 
     /** As tarefas ficam, só sem projeto (a chave estrangeira anula o vínculo). */

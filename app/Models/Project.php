@@ -62,6 +62,12 @@ class Project extends Model
         return $this->hasMany(ProjectMember::class);
     }
 
+    /** @return HasMany<ProjectInvite, $this> */
+    public function invites(): HasMany
+    {
+        return $this->hasMany(ProjectInvite::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {

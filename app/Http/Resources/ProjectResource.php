@@ -7,8 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Projeto com os números calculados das tarefas (ADR-025). Espera `category`
- * e `tasks.subtasks` carregados; as tarefas só saem por inteiro no detalhe.
+ * Projeto com os números calculados das tarefas (ADR-025). Espera `category`,
+ * `members` e `tasks.subtasks` carregados; as tarefas só saem por inteiro no
+ * detalhe. `my_role` é o papel de quem pediu (ADR-026).
  *
  * @mixin Project
  */
@@ -38,6 +39,8 @@ class ProjectResource extends JsonResource
             'status' => $this->status,
             'created_at' => $this->created_at?->toIso8601String(),
             ...$this->summary(),
+            'member_count' => $this->members->count(),
+            'my_role' => $this->members->firstWhere('user_id', $request->user()?->id)?->role,
             'tasks' => $this->when($this->withTasks, fn () => TaskResource::collection($this->tasks)),
         ];
     }

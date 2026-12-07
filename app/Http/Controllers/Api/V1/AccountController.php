@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
 use App\Models\Notice;
+use App\Models\ProjectMember;
 use App\Models\User;
+use App\Projects\Membership;
 use App\Services\JwtService;
 use App\Support\PasswordRules;
 use Illuminate\Http\Request;
@@ -133,6 +135,17 @@ class AccountController extends Controller
             'projects' => $user->projects()
                 ->orderBy('created_at')
                 ->get(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'created_at']),
+            // Os projetos em que está, com o papel (ADR-026)
+            'project_memberships' => ProjectMember::with('project:id,title')
+                ->where('user_id', $user->id)
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn (ProjectMember $m) => [
+                    'project_id' => $m->project_id,
+                    'project' => $m->project?->title,
+                    'role' => $m->role,
+                    'joined_at' => $m->created_at->toIso8601String(),
+                ]),
             // Avisos do sino (ADR-026)
             'notices' => Notice::where('user_id', $user->id)
                 ->orderBy('created_at')
@@ -153,7 +166,8 @@ class AccountController extends Controller
 
     /**
      * Exclui a conta e tudo que pertence a ela (tarefas, categorias e
-     * projetos saem por cascata no banco).
+     * projetos saem por cascata no banco). Projeto em grupo fica com quem
+     * fica (ADR-026): se a pessoa é a única dona de um, passa a posse antes.
      */
     public function destroy(Request $request)
     {
@@ -167,7 +181,17 @@ class AccountController extends Controller
 
         $this->ensurePassword($user, $data['password'], 'password');
 
-        DB::transaction(fn () => $user->delete());
+        $blocking = Membership::blockingAccountDeletion($user);
+        if ($blocking->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'password' => 'Passe a posse antes de excluir a conta. Você é a única dona ou dono de: '.$blocking->pluck('title')->implode(', ').'.',
+            ]);
+        }
+
+        DB::transaction(function () use ($user) {
+            Membership::handOverBeforeDeletion($user);
+            $user->delete();
+        });
 
         return response()->json(null, 204)->withoutCookie('token');
     }

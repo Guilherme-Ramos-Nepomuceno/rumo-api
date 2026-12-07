@@ -28,6 +28,7 @@ class User extends Authenticatable
     protected $attributes = [
         'token_version' => 0,
         'rate_difficulty' => true,
+        'notice_digest' => true,
     ];
 
     /**
@@ -44,6 +45,7 @@ class User extends Authenticatable
             'focus_areas' => 'array',
             'onboarded_at' => 'datetime',
             'rate_difficulty' => 'boolean',
+            'notice_digest' => 'boolean',
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Models\HabitCheckin;
 use App\Models\Task;
@@ -49,7 +50,7 @@ class StreakController extends Controller
         $tz = $this->userTimezone($request);
         $from = now($tz)->subDays(self::DAYS_BACK)->startOfDay();
 
-        $taskDays = $user->tasks()
+        $taskDays = WorkAccess::personalTasks($user)
             ->where('status', 'completed')
             ->where('completed_at', '>=', $from->copy()->utc())
             ->pluck('completed_at')
@@ -74,7 +75,7 @@ class StreakController extends Controller
 
     private function recurring($user): array
     {
-        $seriesIds = $user->tasks()
+        $seriesIds = WorkAccess::personalTasks($user)
             ->where('is_periodic', true)
             ->where('status', '!=', 'completed')
             ->whereNotNull('series_id')
