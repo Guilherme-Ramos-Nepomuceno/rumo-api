@@ -85,6 +85,18 @@ Toda conversa é de um projeto ou de uma tarefa dele. Quem vê é `WorkAccess::m
 - Só vai o que quem exporta vê: conversa e decisões por `WorkAccess::messages()`, a soma de tempo por pessoa só a dela, a dificuldade só se ela anota (`users.rate_difficulty`). Datas no fuso do `X-Timezone`; prazo é dia sem hora.
 - `/account/export` leva também as mensagens que a pessoa escreveu (`messages`; apagada vai sem texto).
 
+## Terminal (ADR-030)
+
+O `rumo` (pacote `rumo-cli`) e o servidor MCP dele falam com a API direto, com um token pessoal. Nenhuma senha passa pelo terminal.
+
+- **Entrar**: `POST /terminal/login` (`device_name`; sem login, limite `terminal-start`, 20 por hora por IP) devolve `device_code` (só o terminal tem; no banco, só o hash), `user_code` ("BCDF-GHJK", sem vogais), `verification_url` (`FRONT_URL/terminal?codigo=…`), `expires_in` (10 min) e `interval` (5 s). O terminal pergunta em `POST /terminal/login/poll` (`device_code` no corpo; limite `terminal-poll`): 202 esperando, 403 recusado, 410 vencido ou já usado, 200 com o `token` uma vez só.
+- **Aprovar no navegador** (sessão do cookie, limite `terminal-approve`): `POST /terminal/logins/lookup` (`code`) mostra o aparelho; `POST /terminal/logins/approve` (`code`, `scope` `read` ou `write`, `projects` nulo para todos ou a lista de ids, todos da pessoa); `POST /terminal/logins/deny`. Código vencido ou desconhecido: 404. Aprovar avisa pelo sino (`terminal`).
+- **Tokens**: `GET /terminal/tokens` (nome do aparelho, escopo, projetos, último uso), `DELETE /terminal/tokens/{id}` (revogar: a próxima chamada leva 401) e `DELETE /terminal/session` (o `rumo logout`, até com token só de leitura). "Sair de todos" e a senha nova apagam os tokens; 90 dias sem uso, o token deixa de valer.
+- **O token** (`rumo_` + 40 caracteres, só o hash em `terminal_tokens`) vai em `Authorization: Bearer`. O `JwtAuthenticate` o recusa com 401 se o pedido vem do navegador (segredo do proxy, cookie `token` ou `Origin`) e com 403 em rota sem a marca `terminal` (`AllowsTerminal`) ou, se for só de leitura, em tudo que não é GET. As rotas marcadas: `/auth/me`, `/tasks` (lista, `search`, `holding`, `show`, `complete`, `play`, `pause`, `work`), `/subtasks/{id}/tick`, `/projects` (lista e `show`), mensagens e decisões do projeto e da tarefa (ler e escrever), `/projects/{id}/export` e `/terminal/session`.
+- **Projetos**: o token sem todos os projetos vê só os da lista, e nenhuma tarefa sem projeto; quem aplica é `WorkAccess` (`Terminal::projectLimit`), em toda rota de uma vez.
+- **Achar a tarefa**: `GET /tasks/search?q=` (até 10 abertas pelo título) e `GET /tasks/holding` (as tarefas em que a pessoa está com um bastão, a que está rodando primeiro). A tarefa sai com `project_title`, para o terminal mostrar o projeto sem outra chamada.
+- **Pelo terminal**: mensagem e linha de trabalho escritas com o token levam `via: "terminal"`, e o app mostra "Ana, pelo terminal".
+
 ## Tarefas (Tasks)
 
 O coração do sistema. As tarefas são sincronizadas em background pelo frontend.

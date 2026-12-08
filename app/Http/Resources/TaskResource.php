@@ -46,6 +46,8 @@ class TaskResource extends JsonResource
             'comments' => $this->comments,
             'category_id' => $this->category_id,
             'project_id' => $this->project_id,
+            // O nome do projeto, para quem lista sem a tela do projeto (o terminal, ADR-030)
+            'project_title' => $this->whenLoaded('project', fn () => $this->project?->title),
             'category' => new CategoryResource($this->whenLoaded('category')),
             'subtasks' => SubtaskResource::collection($this->whenLoaded('subtasks')),
             // Fazer junto (ADR-027): quem está com a tarefa, se o projeto tem mais

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Task;
 use App\Models\User;
+use App\Terminal\Terminal;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -25,6 +26,10 @@ use Illuminate\Database\Eloquent\Builder;
  * A conversa (ADR-028) é dos membros do projeto, e cada um vê só o que foi
  * escrito desde `sees_messages_since` (vazio vê tudo): toda rota de mensagem,
  * contagem e decisão passa por `messages()`.
+ *
+ * Pelo terminal (ADR-030), um token que não alcança todos os projetos vê só
+ * os da lista dele, e nenhuma tarefa sem projeto: o limite entra aqui, em
+ * `memberOf()` e `roleIn()`, para valer em toda rota de uma vez.
  */
 final class WorkAccess
 {
@@ -37,6 +42,10 @@ final class WorkAccess
     /** @return Builder<Task> As tarefas que a pessoa vê: as dela sem projeto e as dos projetos dela. */
     public static function tasks(User $user): Builder
     {
+        if (Terminal::projectLimit($user) !== null) {
+            return Task::query()->whereIn('project_id', self::memberOf($user));
+        }
+
         return Task::query()->where(fn (Builder $q) => $q
             ->where(fn (Builder $own) => $own->where('user_id', $user->id)->whereNull('project_id'))
             ->orWhereIn('project_id', self::memberOf($user)));
@@ -49,11 +58,15 @@ final class WorkAccess
      */
     public static function personalTasks(User $user): Builder
     {
+        $limited = Terminal::projectLimit($user) !== null;
+
         return Task::query()
             ->where(fn (Builder $q) => $q
                 ->where('assignee_id', $user->id)
                 ->orWhere(fn (Builder $own) => $own->where('user_id', $user->id)->whereNull('assignee_id')))
-            ->where(fn (Builder $q) => $q->whereNull('project_id')->orWhereIn('project_id', self::memberOf($user)));
+            ->where(fn (Builder $q) => $limited
+                ? $q->whereIn('project_id', self::memberOf($user))
+                : $q->whereNull('project_id')->orWhereIn('project_id', self::memberOf($user)));
     }
 
     /**
@@ -62,10 +75,13 @@ final class WorkAccess
      */
     public static function messages(User $user): Builder
     {
+        $limit = Terminal::projectLimit($user);
+
         return Message::query()->whereExists(fn ($q) => $q->selectRaw('1')
             ->from('project_members as pm')
             ->whereColumn('pm.project_id', 'messages.project_id')
             ->where('pm.user_id', $user->id)
+            ->when($limit !== null, fn ($w) => $w->whereIn('pm.project_id', $limit ?? []))
             ->where(fn ($w) => $w->whereNull('pm.sees_messages_since')
                 ->orWhereColumn('messages.created_at', '>=', 'pm.sees_messages_since')));
     }
@@ -88,14 +104,14 @@ final class WorkAccess
     public static function canSeeTask(User $user, Task $task): bool
     {
         return $task->project_id === null
-            ? $task->user_id === $user->id
+            ? $task->user_id === $user->id && Terminal::projectLimit($user) === null
             : self::roleIn($user, $task->project_id) !== null;
     }
 
     public static function canDeleteTask(User $user, Task $task): bool
     {
         if ($task->project_id === null) {
-            return $task->user_id === $user->id;
+            return $task->user_id === $user->id && Terminal::projectLimit($user) === null;
         }
 
         $role = self::roleIn($user, $task->project_id);
@@ -106,11 +122,19 @@ final class WorkAccess
     /** @return Builder<ProjectMember> Ids dos projetos da pessoa, para usar em whereIn. */
     private static function memberOf(User $user): Builder
     {
-        return ProjectMember::query()->select('project_id')->where('user_id', $user->id);
+        $limit = Terminal::projectLimit($user);
+
+        return ProjectMember::query()->select('project_id')->where('user_id', $user->id)
+            ->when($limit !== null, fn (Builder $q) => $q->whereIn('project_id', $limit ?? []));
     }
 
     private static function roleIn(User $user, string $projectId): ?string
     {
+        $limit = Terminal::projectLimit($user);
+        if ($limit !== null && ! in_array($projectId, $limit, true)) {
+            return null;
+        }
+
         return ProjectMember::query()
             ->where('project_id', $projectId)
             ->where('user_id', $user->id)

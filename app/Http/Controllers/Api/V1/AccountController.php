@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Message;
 use App\Models\Notice;
 use App\Models\ProjectMember;
+use App\Models\TerminalToken;
 use App\Models\User;
 use App\Models\WorkSession;
 use App\Projects\Membership;
@@ -164,7 +165,7 @@ class AccountController extends Controller
             'messages' => Message::where('user_id', $user->id)
                 ->where('kind', Message::MESSAGE)
                 ->orderBy('created_at')
-                ->get(['id', 'project_id', 'task_id', 'body', 'decided_at', 'edited_at', 'deleted_at', 'created_at'])
+                ->get(['id', 'project_id', 'task_id', 'body', 'decided_at', 'edited_at', 'deleted_at', 'created_at', 'via'])
                 ->map(fn (Message $m) => [
                     'id' => $m->id,
                     'project_id' => $m->project_id,
@@ -174,6 +175,16 @@ class AccountController extends Controller
                     'edited_at' => $m->edited_at?->toIso8601String(),
                     'deleted_at' => $m->deleted_at?->toIso8601String(),
                     'created_at' => $m->created_at->toIso8601String(),
+                    'via' => $m->via,
+                ]),
+            // Os acessos pelo terminal (ADR-030): o aparelho e o uso, nunca o token
+            'terminal_tokens' => $user->terminalTokens()->with('projects:id')->orderBy('created_at')->get()
+                ->map(fn (TerminalToken $t) => [
+                    'name' => $t->name,
+                    'scope' => $t->scope,
+                    'projects' => $t->all_projects ? 'all' : $t->projects->pluck('id')->values(),
+                    'last_used_at' => $t->last_used_at?->toIso8601String(),
+                    'created_at' => $t->created_at->toIso8601String(),
                 ]),
             // Avisos do sino (ADR-026)
             'notices' => Notice::where('user_id', $user->id)

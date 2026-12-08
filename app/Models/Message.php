@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $decided_at
  * @property Carbon|null $edited_at
  * @property Carbon|null $deleted_at
+ * @property string|null $via
  * @property Carbon $created_at
  * @property-read User|null $author
  * @property-read User|null $decider
@@ -41,7 +42,7 @@ class Message extends Model
 
     protected $fillable = [
         'project_id', 'task_id', 'user_id', 'kind', 'event', 'body', 'task_refs',
-        'decided_at', 'decided_by', 'edited_at', 'deleted_at',
+        'decided_at', 'decided_by', 'edited_at', 'deleted_at', 'via',
     ];
 
     protected $casts = [

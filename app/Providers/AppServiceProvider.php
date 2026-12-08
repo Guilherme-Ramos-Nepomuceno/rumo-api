@@ -45,6 +45,12 @@ class AppServiceProvider extends ServiceProvider
         // Conversa (ADR-028): escrever e editar, por pessoa
         RateLimiter::for('messages', fn (Request $request) => Limit::perMinute(30)->by('messages|'.$request->user()?->id));
         RateLimiter::for('invite-accept', fn (Request $request) => Limit::perMinute(10)->by('invite-accept|'.$request->user()?->id));
+        // Terminal (ADR-030): abrir pedidos de login e perguntar se já pode
+        // entrar, por IP (o terminal pergunta a cada 5 s por 10 min); conferir
+        // e aprovar o código, por pessoa, contra quem tenta adivinhá-lo
+        RateLimiter::for('terminal-start', fn (Request $request) => Limit::perHour(20)->by('terminal-start|'.self::clientIp($request)));
+        RateLimiter::for('terminal-poll', fn (Request $request) => Limit::perMinute(30)->by('terminal-poll|'.self::clientIp($request)));
+        RateLimiter::for('terminal-approve', fn (Request $request) => Limit::perMinute(20)->by('terminal-approve|'.$request->user()?->id));
     }
 
     /**

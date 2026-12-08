@@ -57,7 +57,14 @@ class User extends Authenticatable
      */
     public function summary(): array
     {
-        return ['name' => $this->name, 'email' => $this->email, 'email_verified' => $this->email_verified_at !== null];
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'email_verified' => $this->email_verified_at !== null,
+            // O terminal (ADR-030) só manda a dificuldade se a pessoa anota
+            'rate_difficulty' => (bool) $this->rate_difficulty,
+        ];
     }
 
     /**
@@ -66,6 +73,14 @@ class User extends Authenticatable
     public function revokeAllTokens(): void
     {
         $this->increment('token_version');
+        // Os do terminal (ADR-030) também: "sair de todos" e a senha nova valem para eles
+        $this->terminalTokens()->delete();
+    }
+
+    /** @return HasMany<TerminalToken, $this> */
+    public function terminalTokens(): HasMany
+    {
+        return $this->hasMany(TerminalToken::class);
     }
 
     /** @return HasMany<Task, $this> */

@@ -25,7 +25,10 @@ use App\Http\Controllers\Api\V1\StreakController;
 use App\Http\Controllers\Api\V1\SubtaskController;
 use App\Http\Controllers\Api\V1\TaskBreakdownController;
 use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskFinderController;
 use App\Http\Controllers\Api\V1\TaskWorkController;
+use App\Http\Controllers\Api\V1\TerminalLoginController;
+use App\Http\Controllers\Api\V1\TerminalTokenController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -45,9 +48,16 @@ Route::prefix('v1')->group(function () {
     // vai no corpo, nunca na URL (ADR-022)
     Route::post('/public/invites/lookup', [InviteController::class, 'preview'])->middleware('throttle:invite-lookup');
 
+    // rumo login (ADR-030): o terminal abre o pedido e pergunta se já pode
+    // entrar. Sem login; o segredo do pedido vai no corpo
+    Route::post('/terminal/login', [TerminalLoginController::class, 'start'])->middleware('throttle:terminal-start');
+    Route::post('/terminal/login/poll', [TerminalLoginController::class, 'poll'])->middleware('throttle:terminal-poll');
+
     // Protected Routes
     Route::middleware(['jwt.auth'])->group(function () {
-        Route::get('/auth/me', [AuthController::class, 'me']);
+        // O token do terminal (ADR-030) só chama as rotas com a marca `terminal`;
+        // as outras o recusam com 403. Só leitura: só os GET delas
+        Route::get('/auth/me', [AuthController::class, 'me'])->middleware('terminal');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
 
@@ -68,21 +78,26 @@ Route::prefix('v1')->group(function () {
         });
 
         // Tasks
-        Route::get('/tasks', [TaskController::class, 'index']);
+        Route::get('/tasks', [TaskController::class, 'index'])->middleware('terminal');
+        // Achar a tarefa pelo título e a que está com a pessoa (antes de /tasks/{task})
+        Route::get('/tasks/search', [TaskFinderController::class, 'search'])->middleware('terminal');
+        Route::get('/tasks/holding', [TaskFinderController::class, 'holding'])->middleware('terminal');
         Route::get('/tasks/history', [TaskController::class, 'history']);
         Route::post('/tasks', [TaskController::class, 'store']);
         Route::delete('/tasks', [TaskController::class, 'clear']);
-        Route::get('/tasks/{task}', [TaskController::class, 'show']);
+        Route::get('/tasks/{task}', [TaskController::class, 'show'])->middleware('terminal');
         Route::put('/tasks/{task}', [TaskController::class, 'update']);
         Route::delete('/tasks/{task}', [TaskController::class, 'destroy']);
 
         Route::patch('/tasks/reorder', [TaskController::class, 'reorder']);
-        Route::post('/tasks/{task}/complete', [TaskController::class, 'complete']);
+        Route::post('/tasks/{task}/complete', [TaskController::class, 'complete'])->middleware('terminal');
 
         // Fazer junto (ADR-027): o bastão é o play, e o tempo vem das sessões
-        Route::post('/tasks/{task}/play', [TaskWorkController::class, 'play']);
-        Route::post('/tasks/{task}/pause', [TaskWorkController::class, 'pause']);
-        Route::get('/tasks/{task}/work', [TaskWorkController::class, 'work']);
+        Route::middleware('terminal')->group(function () {
+            Route::post('/tasks/{task}/play', [TaskWorkController::class, 'play']);
+            Route::post('/tasks/{task}/pause', [TaskWorkController::class, 'pause']);
+            Route::get('/tasks/{task}/work', [TaskWorkController::class, 'work']);
+        });
 
         // Enviar a tarefa para alguém do projeto e as Recebidas de quem recebe.
         // Um e-mail de fora vira convite: mesmo limite dos convites
@@ -99,11 +114,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/stats/streak', [StreakController::class, 'show']);
 
         // Subtasks
-        Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick']);
+        Route::patch('/subtasks/{subtask}/tick', [SubtaskController::class, 'tick'])->middleware('terminal');
 
         // Projetos (ADR-025): a tarefa entra no projeto pelo project_id dela.
         // Quem vê e quem mexe: WorkAccess, pelas policies (ADR-026)
-        Route::apiResource('projects', ProjectController::class);
+        Route::apiResource('projects', ProjectController::class)->only(['index', 'show'])->middleware('terminal');
+        Route::apiResource('projects', ProjectController::class)->only(['store', 'update', 'destroy']);
 
         // Membros e convites do projeto (ADR-026)
         Route::scopeBindings()->group(function () {
@@ -124,19 +140,30 @@ Route::prefix('v1')->group(function () {
 
         // Conversa do projeto e da tarefa (ADR-028): quem entrou "só a partir
         // de agora" não recebe mensagem de antes, em nenhuma rota
-        Route::get('/projects/{project}/messages', [MessageController::class, 'projectIndex']);
-        Route::post('/projects/{project}/messages', [MessageController::class, 'store'])->middleware('throttle:messages');
+        Route::get('/projects/{project}/messages', [MessageController::class, 'projectIndex'])->middleware('terminal');
+        Route::post('/projects/{project}/messages', [MessageController::class, 'store'])->middleware(['throttle:messages', 'terminal']);
         Route::post('/projects/{project}/messages/read', [MessageController::class, 'readProject']);
-        Route::get('/projects/{project}/decisions', [MessageController::class, 'decisions']);
+        Route::get('/projects/{project}/decisions', [MessageController::class, 'decisions'])->middleware('terminal');
 
         // Exportar o projeto para Word ou Markdown (ADR-029)
-        Route::get('/projects/{project}/export', [ProjectExportController::class, 'show'])->middleware('throttle:exports');
-        Route::get('/tasks/{task}/messages', [MessageController::class, 'taskIndex']);
+        Route::get('/projects/{project}/export', [ProjectExportController::class, 'show'])->middleware(['throttle:exports', 'terminal']);
+        Route::get('/tasks/{task}/messages', [MessageController::class, 'taskIndex'])->middleware('terminal');
         Route::post('/tasks/{task}/messages/read', [MessageController::class, 'readTask']);
         Route::patch('/messages/{message}', [MessageController::class, 'update'])->whereUuid('message')->middleware('throttle:messages');
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->whereUuid('message');
         Route::put('/messages/{message}/decision', [MessageController::class, 'decision'])->whereUuid('message');
         Route::post('/messages/{message}/task', [MessageController::class, 'toTask'])->whereUuid('message');
+
+        // Terminal (ADR-030): aprovar o rumo login no navegador e os tokens em
+        // Configurações > Terminal. O terminal só revoga o próprio token
+        Route::middleware('throttle:terminal-approve')->group(function () {
+            Route::post('/terminal/logins/lookup', [TerminalLoginController::class, 'lookup']);
+            Route::post('/terminal/logins/approve', [TerminalLoginController::class, 'approve']);
+            Route::post('/terminal/logins/deny', [TerminalLoginController::class, 'deny']);
+        });
+        Route::get('/terminal/tokens', [TerminalTokenController::class, 'index']);
+        Route::delete('/terminal/tokens/{token}', [TerminalTokenController::class, 'destroy'])->whereUuid('token');
+        Route::delete('/terminal/session', [TerminalTokenController::class, 'logout'])->middleware('terminal')->name('terminal.logout');
 
         // Avisos do sino (ADR-026)
         Route::get('/notices', [NoticeController::class, 'index']);

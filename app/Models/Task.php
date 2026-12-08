@@ -25,7 +25,7 @@ class Task extends Model
         'batons.user:id,name',
         'batons.noter:id,name',
         'assignee:id,name',
-        'project:id',
+        'project:id,title',
         'project.members:id,project_id',
     ];
 

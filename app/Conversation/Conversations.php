@@ -11,6 +11,7 @@ use App\Models\ProjectMember;
 use App\Models\Task;
 use App\Models\User;
 use App\Notices\Notifier;
+use App\Terminal\Terminal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -59,6 +60,8 @@ final class Conversations
                 'kind' => Message::MESSAGE,
                 'body' => trim($body),
                 'task_refs' => self::taskRefs($project->id, $taskIds),
+                // "Ana, pelo terminal" (ADR-030)
+                'via' => Terminal::via($author),
             ]);
             self::mention($message, $project, $task, $author, $mentionIds);
 
@@ -169,6 +172,7 @@ final class Conversations
             'kind' => Message::EVENT,
             'event' => $event,
             'body' => mb_substr($text, 0, Message::MAX),
+            'via' => Terminal::via($by),
         ]);
     }
 
@@ -306,6 +310,7 @@ final class Conversations
                 'kind' => $m->kind,
                 'event' => $m->event,
                 'author' => $m->author ? ['id' => $m->author->id, 'name' => $m->author->name] : null,
+                'via' => $m->via,
                 'is_me' => $m->getAttribute('user_id') === $viewer->id,
                 'body' => $deleted ? null : $m->body,
                 'mentions' => $deleted ? [] : $m->mentioned->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()->all(),
