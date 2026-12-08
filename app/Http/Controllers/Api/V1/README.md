@@ -78,6 +78,13 @@ Toda conversa é de um projeto ou de uma tarefa dele. Quem vê é `WorkAccess::m
 - `POST /projects/{id}/messages/read` e `POST /tasks/{id}/messages/read`: marca a conversa como lida. `unread_messages` sai em `GET /projects` e `GET /projects/{id}`.
 - O trabalho vira linha (`kind` event) por `Conversations::event`, só em projeto com mais de uma pessoa: concluir, pegar e tomar o bastão, liberar (com a nota), liberação depois de 24 horas, enviar, aceitar e recusar tarefa.
 
+## Exportar o projeto (ADR-029)
+
+- `GET /projects/{id}/export?format=docx|md&conversation=0|1` (limite `exports`, 10 por minuto): o arquivo para baixar, com `Content-Disposition` e o nome `rumo-<projeto>-<data>`. Qualquer membro; 404 para quem está fora.
+- O conteúdo sai de `App\Export\ProjectReport` (capa, resumo, tarefas por situação, decisões, marcos e, se pedido, a conversa) e é desenhado por `DocxWriter` (OpenXML à mão, sem biblioteca) ou `MarkdownWriter` (escapa o texto de quem escreveu).
+- Só vai o que quem exporta vê: conversa e decisões por `WorkAccess::messages()`, a soma de tempo por pessoa só a dela, a dificuldade só se ela anota (`users.rate_difficulty`). Datas no fuso do `X-Timezone`; prazo é dia sem hora.
+- `/account/export` leva também as mensagens que a pessoa escreveu (`messages`; apagada vai sem texto).
+
 ## Tarefas (Tasks)
 
 O coração do sistema. As tarefas são sincronizadas em background pelo frontend.

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\LlmSettingsController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ProjectExportController;
 use App\Http\Controllers\Api\V1\ProjectInviteController;
 use App\Http\Controllers\Api\V1\ProjectMemberController;
 use App\Http\Controllers\Api\V1\PublicShareController;
@@ -127,6 +128,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/projects/{project}/messages', [MessageController::class, 'store'])->middleware('throttle:messages');
         Route::post('/projects/{project}/messages/read', [MessageController::class, 'readProject']);
         Route::get('/projects/{project}/decisions', [MessageController::class, 'decisions']);
+
+        // Exportar o projeto para Word ou Markdown (ADR-029)
+        Route::get('/projects/{project}/export', [ProjectExportController::class, 'show'])->middleware('throttle:exports');
         Route::get('/tasks/{task}/messages', [MessageController::class, 'taskIndex']);
         Route::post('/tasks/{task}/messages/read', [MessageController::class, 'readTask']);
         Route::patch('/messages/{message}', [MessageController::class, 'update'])->whereUuid('message')->middleware('throttle:messages');

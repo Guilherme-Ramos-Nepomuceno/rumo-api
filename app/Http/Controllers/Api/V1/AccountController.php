@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
+use App\Models\Message;
 use App\Models\Notice;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -158,6 +159,21 @@ class AccountController extends Controller
                     'ended_at' => $s->ended_at?->toIso8601String(),
                     'manual' => $s->manual,
                     'note' => $s->note,
+                ]),
+            // As mensagens que a pessoa escreveu nas conversas (ADR-028); apagada vai sem texto
+            'messages' => Message::where('user_id', $user->id)
+                ->where('kind', Message::MESSAGE)
+                ->orderBy('created_at')
+                ->get(['id', 'project_id', 'task_id', 'body', 'decided_at', 'edited_at', 'deleted_at', 'created_at'])
+                ->map(fn (Message $m) => [
+                    'id' => $m->id,
+                    'project_id' => $m->project_id,
+                    'task_id' => $m->task_id,
+                    'body' => $m->deleted_at ? null : $m->body,
+                    'decision' => $m->decided_at !== null,
+                    'edited_at' => $m->edited_at?->toIso8601String(),
+                    'deleted_at' => $m->deleted_at?->toIso8601String(),
+                    'created_at' => $m->created_at->toIso8601String(),
                 ]),
             // Avisos do sino (ADR-026)
             'notices' => Notice::where('user_id', $user->id)
