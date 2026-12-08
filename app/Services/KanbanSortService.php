@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Access\WorkAccess;
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class KanbanSortService
@@ -10,13 +12,14 @@ class KanbanSortService
     /**
      * Reordena uma lista de tarefas recebida do frontend.
      * Payload esperado: [ ['id' => uuid, 'order' => int, 'status' => string], ... ]
-     * Só altera tarefas que pertencem ao usuário informado.
+     * Só altera tarefas do Kanban da pessoa (WorkAccess::personalTasks): as
+     * que ela criou e as que estão com ela.
      */
-    public function reorderTasks(array $items, string $userId): void
+    public function reorderTasks(array $items, User $user): void
     {
-        DB::transaction(function () use ($items, $userId) {
+        DB::transaction(function () use ($items, $user) {
             foreach ($items as $item) {
-                Task::where('id', $item['id'])->where('user_id', $userId)->update([
+                Task::whereKey($item['id'])->whereIn('id', WorkAccess::personalTasks($user)->select('id'))->update([
                     'order' => $item['order'],
                     'status' => $item['status'],
                 ]);

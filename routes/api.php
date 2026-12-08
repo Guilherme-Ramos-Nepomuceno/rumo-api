@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CounterController;
+use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\EnergyController;
 use App\Http\Controllers\Api\V1\FocusAreaController;
 use App\Http\Controllers\Api\V1\HabitCheckinController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\V1\StreakController;
 use App\Http\Controllers\Api\V1\SubtaskController;
 use App\Http\Controllers\Api\V1\TaskBreakdownController;
 use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskWorkController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -74,6 +76,18 @@ Route::prefix('v1')->group(function () {
 
         Route::patch('/tasks/reorder', [TaskController::class, 'reorder']);
         Route::post('/tasks/{task}/complete', [TaskController::class, 'complete']);
+
+        // Fazer junto (ADR-027): o bastão é o play, e o tempo vem das sessões
+        Route::post('/tasks/{task}/play', [TaskWorkController::class, 'play']);
+        Route::post('/tasks/{task}/pause', [TaskWorkController::class, 'pause']);
+        Route::get('/tasks/{task}/work', [TaskWorkController::class, 'work']);
+
+        // Enviar a tarefa para alguém do projeto e as Recebidas de quem recebe.
+        // Um e-mail de fora vira convite: mesmo limite dos convites
+        Route::post('/tasks/{task}/deliveries', [DeliveryController::class, 'store'])->middleware('throttle:invites');
+        Route::get('/deliveries', [DeliveryController::class, 'index']);
+        Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'accept'])->whereUuid('delivery');
+        Route::post('/deliveries/{delivery}/decline', [DeliveryController::class, 'decline'])->whereUuid('delivery');
 
         // Stats
         Route::get('/stats/activity', [StatsController::class, 'activity']);

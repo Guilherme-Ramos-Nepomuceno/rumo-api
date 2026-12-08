@@ -25,7 +25,7 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 
 - `App\Access\WorkAccess` é a regra única: a tarefa sem projeto é de quem a criou; a tarefa num projeto é dos membros dele (`project_members`, papel `owner` ou `member`), e quem sai deixa lá as que criou. O projeto é dos membros. Excluir tarefa é de quem criou (ainda membro) ou de um dono do projeto; mudar o status, excluir o projeto e cuidar dos membros, só dos donos.
 - As rotas usam a regra pelas policies (`TaskPolicy`, `ProjectPolicy`) e por `WorkAccess::tasks()`/`projects()`. Quem está fora recebe **404** em toda rota de tarefa, etapa e projeto; quem está dentro e não pode a ação recebe 403.
-- Kanban, Histórico, Revisão, sequência e limpar usam `WorkAccess::personalTasks()`: o que a pessoa criou, sem o que ficou num projeto de onde ela saiu.
+- Kanban, Histórico, Revisão, sequência e limpar usam `WorkAccess::personalTasks()`: o que está com a pessoa (`assignee_id`, ADR-027) e o que ela criou sem mandar para ninguém, sem o que ficou num projeto de onde ela saiu.
 - Quem cria o projeto vira dono (`Project::created`). O projeto responde também `member_count` e `my_role` (o papel de quem pediu).
 
 ## Convites e membros (ADR-026)
@@ -43,8 +43,26 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 
 - `GET /notices`: `{ data, unread_count }`, os 30 mais recentes da pessoa (`kind`, `text`, `link`, `read_at`, `created_at`). `POST /notices/read` marca todos como vistos (204).
 - Quem cria é `App\Notices\Notifier::notify($pessoa, $tipo, $frase, $link)`; o link é sempre um caminho do app.
-- Tipos: `convite` (para quem já tem conta confirmada com o e-mail convidado), `convite_aceito` (para quem convidou) e `membro_removido`.
+- Tipos: `convite` (para quem já tem conta confirmada com o e-mail convidado), `convite_aceito` (para quem convidou), `membro_removido`, `tarefa_recebida`, `tarefa_aceita`, `tarefa_recusada` (com o motivo), `bastao_tomado` e `bastao_liberado` (ADR-027).
 - Resumo diário por e-mail (`php artisan rumo:resumo-avisos`, agendado às 8h de Brasília em `routes/console.php`): um e-mail por pessoa com os avisos não vistos que ainda não foram por e-mail (`notices.emailed_at`), só para e-mail confirmado. `GET`/`PUT /settings/notices` (`{ digest }`) liga e desliga. Sem quem rode o agendador (no Render, um Cron Job com `php artisan schedule:run`), o resumo não sai.
+
+## Bastão e sessões de trabalho (ADR-027)
+
+- O tempo vem de `work_sessions` (quem, tarefa ou etapa, início e fim). `tasks.elapsed_time`, `tasks.active_started_at` e `subtasks.elapsed_time` são resumo, calculado por `App\Work\WorkTime::sync`; o `PUT /tasks/{id}` não aceita `elapsed_time` nem `active_started_at`. `logged_time` (segundos) é "meu tempo nesta tarefa", anotado à mão: troca as sessões de quem pediu por uma só.
+- `POST /tasks/{id}/play` (`{ subtask_id?, take_over? }`): pega o bastão (da tarefa sem etapas, ou da etapa: a pedida, a em que a pessoa já está, senão a primeira aberta e livre) e abre a sessão. Com outra pessoa, **409** `{ message, holder: { name, since } }`. `take_over` é só para dono do projeto (403): fecha a sessão de quem estava e manda o aviso `bastao_tomado`.
+- `POST /tasks/{id}/pause` (`{ release?, note? }`): fecha a sessão; sem `release`, o bastão fica com a pessoa; com `release`, fica livre, e a nota (até 500) vai para quem pegar depois.
+- `PATCH /subtasks/{id}/tick`: fecha a etapa e a sessão nela, solta o bastão dela e, se a pessoa estava trabalhando, segue na próxima etapa livre. Etapa com o bastão de outra pessoa: 409.
+- Mudar o status pelo `PUT` passa pela mesma regra (em andamento = play; pausada = pausar; pendente = parar). Concluir fecha todas as sessões e solta todos os bastões.
+- A trava é no banco: `batons.key` é única e a troca de dono é condicional (`WHERE user_id IS NULL`). Testes de corrida em `tests/Feature/BatonTest.php`.
+- `GET /tasks/{id}/work`: `{ people: [{ name, seconds, running, is_me }], total, can_take_over, delivery }`.
+- `php artisan rumo:liberar-bastoes` (de hora em hora, em `routes/console.php`): bastão guardado e parado há 24 horas, em projeto com mais gente, fica livre, com o aviso `bastao_liberado`.
+- `TaskResource` traz `assignee`, `shared` (o projeto tem mais de uma pessoa) e `batons` (`subtask_id`, `holder`, `since`, `running`, `is_me`, `note`).
+
+## Tarefa enviada (ADR-027)
+
+- `POST /tasks/{id}/deliveries` (`{ to_user_id? | email?, note? }`): só tarefa num projeto (422); manda quem criou, quem está com ela ou um dono (403). Para alguém de fora do projeto, por e-mail, vai um convite de membro e a resposta traz `invite_link`. Mandar de novo cancela a entrega pendente.
+- `GET /deliveries`: as recebidas pendentes (`task`, `project`, `from`, `note`, `sent_at`). `POST /deliveries/{id}/accept` põe a tarefa com a pessoa (`assignee_id`); `POST /deliveries/{id}/decline` (`{ reason }`, obrigatório, até 280) avisa quem mandou. Entrega de outra pessoa: 404; já respondida: 410.
+- Quem sai do projeto, ou a tarefa que sai dele, devolve a tarefa a quem criou e solta os bastões.
 
 ---
 
@@ -57,7 +75,7 @@ O coração do sistema. As tarefas são sincronizadas em background pelo fronten
 - Cada etapa pode ter a dificuldade sentida (`subtasks.*.difficulty`, mesma escala da tarefa, opcional), enviada na lista de etapas do `PUT /tasks/{uuid}` (ADR-019). Sem a chave, a nota já gravada fica. A próxima ocorrência de uma tarefa periódica não herda a nota das etapas.
 - Ao deletar uma tarefa, todas as subtasks e tags vinculadas são removidas.
 - `PUT /tasks/{uuid}` com `subtasks`: a lista é a inteira. A que saiu é apagada; `id` que existe na tarefa é atualizado; `id` que não existe nela (o front gera no navegador) ou sem `id` é **criado**. O `id` enviado é mantido se estiver livre, para um reenvio não duplicar.
-- Em andamento com cronômetro sempre tem `active_started_at`: se a tarefa passa para `in-progress` sem ele, a API grava agora.
+- Em andamento com cronômetro sempre tem `active_started_at`: passar para `in-progress` abre a sessão de quem pediu (ADR-027), e o início é o da sessão aberta mais antiga.
 - **Limpeza em Massa (`DELETE /api/v1/tasks`):** Remove de forma irreversível e em cascata todas as tarefas e sub-tarefas associadas à conta do usuário autenticado no banco de dados.
 
 ### Exemplos de Chamada

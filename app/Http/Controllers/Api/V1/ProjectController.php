@@ -6,6 +6,7 @@ use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $project->load(['category', 'members', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(['category', 'subtasks'])]);
+        $project->load(['category', 'members', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(Task::RESOURCE_RELATIONS)]);
 
         return $this->full($project);
     }

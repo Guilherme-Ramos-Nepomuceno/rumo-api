@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Baton;
 use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -46,6 +47,30 @@ class TaskResource extends JsonResource
             'project_id' => $this->project_id,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'subtasks' => SubtaskResource::collection($this->whenLoaded('subtasks')),
+            // Fazer junto (ADR-027): quem está com a tarefa, se o projeto tem mais
+            // gente e com quem está cada bastão (com a nota "Onde parei")
+            'assignee' => $this->whenLoaded('assignee', fn () => $this->assignee ? ['id' => $this->assignee->id, 'name' => $this->assignee->name] : null),
+            'shared' => $this->whenLoaded('project', fn () => $this->project !== null && $this->project->relationLoaded('members') && $this->project->members->count() > 1),
+            'batons' => $this->whenLoaded('batons', fn () => $this->batonsFor($request)),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function batonsFor(Request $request): array
+    {
+        $me = $request->user()?->id;
+
+        return $this->batons
+            ->filter(fn (Baton $b) => $b->user_id !== null || $b->note !== null)
+            ->map(fn (Baton $b) => [
+                'subtask_id' => $b->subtask_id,
+                'holder' => $b->user ? ['id' => $b->user->id, 'name' => $b->user->name] : null,
+                'since' => $b->user_id ? $b->taken_at?->toIso8601String() : null,
+                'running' => $b->user_id !== null && $b->parked_at === null,
+                'is_me' => $b->user_id !== null && $b->user_id === $me,
+                'note' => $b->note !== null ? ['text' => $b->note, 'by' => $b->noter?->name] : null,
+            ])
+            ->values()
+            ->all();
     }
 }

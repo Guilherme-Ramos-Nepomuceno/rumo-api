@@ -15,6 +15,20 @@ class Task extends Model
     /** Escala da dificuldade sentida, da tarefa e da etapa (ADR-019), como regra "in:" de validação. */
     public const DIFFICULTIES_RULE = 'very-easy,easy,medium,hard,very-hard';
 
+    /**
+     * O que todo TaskResource carrega: a categoria (nunca cai em "Outros"),
+     * as etapas, os bastões, quem está com a tarefa e o tamanho do time.
+     */
+    public const RESOURCE_RELATIONS = [
+        'category',
+        'subtasks',
+        'batons.user:id,name',
+        'batons.noter:id,name',
+        'assignee:id,name',
+        'project:id',
+        'project.members:id,project_id',
+    ];
+
     protected $fillable = [
         'user_id',
         'category_id',
@@ -85,6 +99,34 @@ class Task extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * Quem está com a tarefa (ADR-027): no máximo uma pessoa.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
+    }
+
+    /** @return HasMany<Baton, $this> */
+    public function batons(): HasMany
+    {
+        return $this->hasMany(Baton::class);
+    }
+
+    /** @return HasMany<WorkSession, $this> */
+    public function workSessions(): HasMany
+    {
+        return $this->hasMany(WorkSession::class);
+    }
+
+    /** @return HasMany<TaskDelivery, $this> */
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(TaskDelivery::class);
     }
 
     /** @return BelongsTo<Category, $this> */

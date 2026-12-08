@@ -56,7 +56,7 @@ class KanbanSortServiceTest extends TestCase
             ['id' => $a->id, 'order' => 2, 'status' => 'pending'],
             ['id' => $b->id, 'order' => 0, 'status' => 'in-progress'],
             ['id' => $c->id, 'order' => 1, 'status' => 'pending'],
-        ], $user->id);
+        ], $user);
 
         $this->assertDatabaseHas('tasks', ['id' => $a->id, 'order' => 2, 'status' => 'pending']);
         $this->assertDatabaseHas('tasks', ['id' => $b->id, 'order' => 0, 'status' => 'in-progress']);
@@ -68,7 +68,7 @@ class KanbanSortServiceTest extends TestCase
         $user = User::factory()->create();
         [$a, $b] = $this->column($user, 'pending', 2);
 
-        $this->service->reorderTasks([], $user->id);
+        $this->service->reorderTasks([], $user);
 
         $this->assertSame(0, $this->orderOf($a));
         $this->assertSame(1, $this->orderOf($b));
@@ -82,7 +82,7 @@ class KanbanSortServiceTest extends TestCase
         $this->service->reorderTasks([
             ['id' => (string) Str::uuid(), 'order' => 7, 'status' => 'paused'],
             ['id' => $a->id, 'order' => 3, 'status' => 'paused'],
-        ], $user->id);
+        ], $user);
 
         $this->assertDatabaseHas('tasks', ['id' => $a->id, 'order' => 3, 'status' => 'paused']);
         $this->assertDatabaseCount('tasks', 1);
@@ -98,7 +98,7 @@ class KanbanSortServiceTest extends TestCase
         $this->service->reorderTasks([
             ['id' => $minha->id, 'order' => 4, 'status' => 'paused'],
             ['id' => $alheia->id, 'order' => 9, 'status' => 'paused'],
-        ], $dono->id);
+        ], $dono);
 
         $this->assertDatabaseHas('tasks', ['id' => $minha->id, 'order' => 4, 'status' => 'paused']);
         $this->assertDatabaseHas('tasks', ['id' => $alheia->id, 'order' => 0, 'status' => 'pending']);
@@ -114,7 +114,7 @@ class KanbanSortServiceTest extends TestCase
                 ['id' => $a->id, 'order' => 5, 'status' => 'in-progress'],
                 // `order` é NOT NULL no banco -> erro no segundo item
                 ['id' => $b->id, 'order' => null, 'status' => 'paused'],
-            ], $user->id);
+            ], $user);
             $this->fail('Era esperada uma QueryException para order nulo.');
         } catch (QueryException) {
             // esperado

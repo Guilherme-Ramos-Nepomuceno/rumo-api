@@ -55,16 +55,61 @@ class TaskTimerTest extends TestCase
         $this->assertTrue($tarefa->fresh()->active_started_at->equalTo(now()));
     }
 
-    public function test_iniciar_mandando_o_inicio_guarda_o_que_veio(): void
+    public function test_o_inicio_mandado_pelo_navegador_e_ignorado(): void
     {
+        // O tempo vem das sessões (ADR-027): o relógio do navegador não vale
         $tarefa = $this->tarefa();
-        $inicio = now()->subMinutes(5);
 
         $this->actingAsJwt($this->eu)
-            ->putJson("/api/v1/tasks/{$tarefa->id}", ['status' => 'in-progress', 'active_started_at' => $inicio->getTimestampMs()])
+            ->putJson("/api/v1/tasks/{$tarefa->id}", ['status' => 'in-progress', 'active_started_at' => now()->subDay()->getTimestampMs(), 'elapsed_time' => 9999])
             ->assertOk();
 
-        $this->assertTrue($tarefa->fresh()->active_started_at->equalTo($inicio));
+        $this->assertTrue($tarefa->fresh()->active_started_at->equalTo(now()));
+        $this->assertSame(0, $tarefa->fresh()->elapsed_time);
+    }
+
+    public function test_pausar_soma_a_sessao_ao_tempo(): void
+    {
+        $tarefa = $this->tarefa(['elapsed_time' => 120]);
+        $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$tarefa->id}/play")->assertOk()->assertJsonPath('data.status', 'in-progress');
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$tarefa->id}/pause")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paused')
+            ->assertJsonPath('data.elapsed_time', 720)
+            ->assertJsonPath('data.active_started_at', null);
+    }
+
+    public function test_tempo_anotado_a_mao_troca_o_meu_tempo(): void
+    {
+        $tarefa = $this->tarefa(['elapsed_time' => 300]);
+
+        $this->actingAsJwt($this->eu)
+            ->putJson("/api/v1/tasks/{$tarefa->id}", ['status' => 'completed', 'logged_time' => 1500])
+            ->assertOk()
+            ->assertJsonPath('data.elapsed_time', 1500);
+    }
+
+    public function test_voltar_para_pendente_zerando_o_tempo(): void
+    {
+        $tarefa = $this->tarefa();
+        $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$tarefa->id}/play")->assertOk();
+        Carbon::setTestNow(now()->addMinutes(10));
+
+        $this->actingAsJwt($this->eu)
+            ->putJson("/api/v1/tasks/{$tarefa->id}", ['status' => 'pending', 'progress' => 0, 'logged_time' => 0])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.elapsed_time', 0)
+            ->assertJsonPath('data.active_started_at', null);
+    }
+
+    public function test_tarefa_sem_tempo_nao_tem_play(): void
+    {
+        $tarefa = $this->tarefa(['tracks_time' => false, 'estimated_time' => 0]);
+
+        $this->actingAsJwt($this->eu)->postJson("/api/v1/tasks/{$tarefa->id}/play")->assertUnprocessable();
     }
 
     public function test_editar_tarefa_em_andamento_nao_mexe_no_inicio(): void

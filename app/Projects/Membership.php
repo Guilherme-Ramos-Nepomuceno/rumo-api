@@ -7,6 +7,7 @@ use App\Models\ProjectMember;
 use App\Models\Task;
 use App\Models\User;
 use App\Notices\Notifier;
+use App\Work\Deliveries;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -46,12 +47,14 @@ final class Membership
         }
 
         $member->delete();
+        Deliveries::forgetMember($member->project_id, $member->user_id);
     }
 
     /** Um dono tira outra pessoa do projeto; ela recebe um aviso. */
     public static function remove(ProjectMember $member, User $by): void
     {
         $member->delete();
+        Deliveries::forgetMember($member->project_id, $member->user_id);
 
         $removed = $member->user;
         $project = $member->project;

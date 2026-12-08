@@ -9,6 +9,7 @@ use App\Models\ProjectInvite;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Notices\Notifier;
+use App\Work\Deliveries;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -124,6 +125,8 @@ final class Invitations
             $member->save();
 
             $locked->forceFill(['accepted_at' => now()])->save();
+            // Tarefas mandadas para este e-mail esperavam a pessoa entrar (ADR-027)
+            Deliveries::bindInvite($locked->project, $user);
 
             return $locked->project;
         });

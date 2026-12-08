@@ -12,6 +12,9 @@ use App\Models\Task;
 use App\Services\KanbanSortService;
 use App\Services\TaskProgressService;
 use App\Services\TaskRecurrenceService;
+use App\Work\Batons;
+use App\Work\Deliveries;
+use App\Work\WorkTime;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +43,7 @@ class TaskController extends Controller
     {
         $user = $request->user();
         $tasks = WorkAccess::personalTasks($user)
-            ->with(['category', 'subtasks'])
+            ->with(Task::RESOURCE_RELATIONS)
             ->where('status', '!=', 'completed')
             ->orderBy('order')
             ->get();
@@ -148,7 +151,12 @@ class TaskController extends Controller
 
             $this->progressService->updateTaskProgress($task);
 
-            return new TaskResource($task->load(['category', 'subtasks']));
+            // Criada em andamento: começa com a sessão de quem criou (ADR-027)
+            if ($task->status === 'in-progress' && $task->tracks_time !== false) {
+                Batons::play($task, $request->user());
+            }
+
+            return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
         });
     }
 
@@ -156,7 +164,7 @@ class TaskController extends Controller
     {
         Gate::authorize('view', $task);
 
-        return new TaskResource($task->load(['category', 'subtasks']));
+        return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
     }
 
     public function update(Request $request, Task $task)
@@ -179,8 +187,9 @@ class TaskController extends Controller
             'start_time' => 'nullable|string',
             'end_time' => 'nullable|string',
             'estimated_time' => 'nullable|integer',
-            'elapsed_time' => 'nullable|integer',
-            'active_started_at' => 'nullable',
+            // O tempo vem das sessões (ADR-027): elapsed_time e active_started_at
+            // não são aceitos. logged_time é "meu tempo nesta tarefa", anotado à mão
+            'logged_time' => 'nullable|integer|min:0|max:31536000',
             'is_periodic' => 'nullable|boolean',
             'periodic_value' => 'nullable|integer',
             'periodic_unit' => 'nullable|in:days,weeks,months',
@@ -216,24 +225,20 @@ class TaskController extends Controller
         // O dia da semana da próxima ocorrência é o do fuso da pessoa
         $tz = $this->userTimezone($request);
 
-        return DB::transaction(function () use ($task, $data, $tz) {
+        $user = $request->user();
+
+        return DB::transaction(function () use ($task, $data, $tz, $user) {
+            WorkTime::adoptLegacy($task);
             // Status antes da edição: a recorrência só dispara na transição para completed
             $wasCompleted = $task->status === 'completed';
-            // Etapas abertas antes da edição: a que for fechada agora ganha o tempo dela
+            $previousStatus = $task->status;
+            $previousProject = $task->project_id;
+            // Etapas abertas antes da edição: as sessões abertas nas que forem fechadas agora fecham
             $openSteps = $task->subtasks()->where('completed', false)->pluck('id')->all();
 
-            $taskData = collect($data)->except('subtasks')->toArray();
+            $taskData = collect($data)->except(['subtasks', 'logged_time'])->toArray();
 
-            // active_started_at pode chegar como ms (número) — converter para datetime
-            if (array_key_exists('active_started_at', $taskData) && is_numeric($taskData['active_started_at'])) {
-                $ms = (int) $taskData['active_started_at'];
-                $taskData['active_started_at'] = Carbon::createFromTimestampMs($ms);
-            }
-
-            // elapsed_time e estimated_time são NOT NULL no banco — nunca deixar null passar
-            if (array_key_exists('elapsed_time', $taskData) && $taskData['elapsed_time'] === null) {
-                $taskData['elapsed_time'] = $task->elapsed_time ?? 0;
-            }
+            // estimated_time é NOT NULL no banco — nunca deixar null passar
             if (array_key_exists('estimated_time', $taskData) && $taskData['estimated_time'] === null) {
                 $taskData['estimated_time'] = $task->estimated_time ?? 0;
             }
@@ -241,15 +246,6 @@ class TaskController extends Controller
             // Se o status mudar para completed e não tiver data de conclusão, define agora
             if (isset($taskData['status']) && $taskData['status'] === 'completed' && ! $task->completed_at) {
                 $taskData['completed_at'] = now();
-            }
-
-            // Em andamento com cronômetro precisa de início: sem ele, o front contaria
-            // do zero a cada recarga. Quem não mandou o início começa agora.
-            $status = $taskData['status'] ?? $task->status;
-            $tracksTime = $taskData['tracks_time'] ?? $task->tracks_time;
-            $startedAt = array_key_exists('active_started_at', $taskData) ? $taskData['active_started_at'] : $task->active_started_at;
-            if ($status === 'in-progress' && $tracksTime !== false && empty($startedAt)) {
-                $taskData['active_started_at'] = now();
             }
 
             $task->update($taskData);
@@ -289,20 +285,52 @@ class TaskController extends Controller
                 $this->progressService->updateTaskProgress($task);
             }
 
+            if ($task->project_id !== $previousProject) {
+                Deliveries::projectChanged($task);
+            }
+
             // Se o status mudou para completed, disparar lógica de conclusão e recorrência
             if ($task->status === 'completed') {
                 $this->closeSubtasks($task);
             }
-            $this->progressService->settleStepTimes($task, $openSteps);
+            Batons::stepsClosed($task, $this->justClosed($task, $openSteps), $user);
 
-            if ($task->status === 'completed') {
-                if (! $wasCompleted) {
-                    $this->recurrenceService->handleRecurrence($task, $tz);
-                }
+            if (array_key_exists('logged_time', $data) && $data['logged_time'] !== null) {
+                WorkTime::logManual($task, $user, (int) $data['logged_time']);
             }
 
-            return new TaskResource($task->load(['category', 'subtasks']));
+            // O cronômetro anda pelo bastão (ADR-027): mudar o status pela edição
+            // é o mesmo que dar play, pausar ou parar
+            $statusChanged = isset($data['status']) && $data['status'] !== $previousStatus;
+            if ($task->status === 'completed') {
+                Batons::finish($task);
+            } elseif ($statusChanged && $task->status === 'in-progress' && $task->tracks_time !== false) {
+                Batons::play($task, $user);
+            } elseif ($statusChanged && $task->status === 'paused') {
+                Batons::pause($task, $user);
+            } elseif ($statusChanged && $task->status === 'pending') {
+                Batons::releaseAllOf($task, $user);
+            }
+            WorkTime::sync($task);
+
+            if ($task->status === 'completed' && ! $wasCompleted) {
+                $this->recurrenceService->handleRecurrence($task, $tz);
+            }
+
+            return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
         });
+    }
+
+    /**
+     * Das etapas abertas antes da operação, as que estão feitas agora, na
+     * ordem das etapas.
+     *
+     * @param  list<string>  $openBefore
+     * @return list<string>
+     */
+    private function justClosed(Task $task, array $openBefore): array
+    {
+        return $task->subtasks()->where('completed', true)->whereIn('id', $openBefore)->pluck('id')->all();
     }
 
     public function complete(Request $request, Task $task)
@@ -321,12 +349,14 @@ class TaskController extends Controller
         // Idempotente: concluir de novo uma tarefa já concluída não altera nada
         // (nem completed_at) e não gera outra ocorrência periódica.
         if ($task->status === 'completed') {
-            return new TaskResource($task->load(['category', 'subtasks']));
+            return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
         }
 
         $tz = $this->userTimezone($request);
+        $user = $request->user();
 
-        return DB::transaction(function () use ($task, $data, $tz) {
+        return DB::transaction(function () use ($task, $data, $tz, $user) {
+            WorkTime::adoptLegacy($task);
             $skipped = $data['skipped_subtasks'] ?? [];
             unset($data['skipped_subtasks']);
             $openSteps = $task->subtasks()->where('completed', false)->pluck('id')->all();
@@ -342,12 +372,14 @@ class TaskController extends Controller
             ]));
 
             $this->closeSubtasks($task);
-            $this->progressService->settleStepTimes($task, $openSteps);
+            Batons::stepsClosed($task, $this->justClosed($task, $openSteps), $user);
+            Batons::finish($task);
+            WorkTime::sync($task);
 
             // Trata recorrência
             $this->recurrenceService->handleRecurrence($task, $tz);
 
-            return new TaskResource($task->load(['category', 'subtasks']));
+            return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
         });
     }
 
@@ -379,18 +411,20 @@ class TaskController extends Controller
 
     public function reorder(Request $request)
     {
+        $user = $request->user();
         $data = $request->validate([
             'items' => 'required|array',
+            // Só as tarefas do Kanban da pessoa: as que ela criou e as que estão com ela (ADR-027)
             'items.*.id' => [
                 'required',
                 'uuid',
-                Rule::exists('tasks', 'id')->where('user_id', $request->user()->id),
+                Rule::exists('tasks', 'id')->where(fn ($q) => $q->whereIn('id', WorkAccess::personalTasks($user)->select('id'))),
             ],
             'items.*.order' => 'required|integer',
             'items.*.status' => 'required|in:pending,in-progress,paused,completed',
         ]);
 
-        $this->sortService->reorderTasks($data['items'], $request->user()->id);
+        $this->sortService->reorderTasks($data['items'], $user);
 
         return response()->json(['message' => 'Tasks reordered successfully']);
     }

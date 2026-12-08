@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Notice;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Models\WorkSession;
 use App\Projects\Membership;
 use App\Services\JwtService;
 use App\Support\PasswordRules;
@@ -145,6 +146,18 @@ class AccountController extends Controller
                     'project' => $m->project?->title,
                     'role' => $m->role,
                     'joined_at' => $m->created_at->toIso8601String(),
+                ]),
+            // As sessões de trabalho da pessoa, de quando até quando (ADR-027)
+            'work_sessions' => WorkSession::where('user_id', $user->id)
+                ->orderBy('started_at')
+                ->get(['task_id', 'subtask_id', 'started_at', 'ended_at', 'manual', 'note'])
+                ->map(fn (WorkSession $s) => [
+                    'task_id' => $s->task_id,
+                    'subtask_id' => $s->subtask_id,
+                    'started_at' => $s->started_at->toIso8601String(),
+                    'ended_at' => $s->ended_at?->toIso8601String(),
+                    'manual' => $s->manual,
+                    'note' => $s->note,
                 ]),
             // Avisos do sino (ADR-026)
             'notices' => Notice::where('user_id', $user->id)

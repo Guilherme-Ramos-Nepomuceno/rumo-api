@@ -38,13 +38,16 @@ final class WorkAccess
     }
 
     /**
-     * @return Builder<Task> A rotina pessoal: o que a pessoa criou, sem as
+     * @return Builder<Task> A rotina pessoal: o que está com a pessoa (ADR-027)
+     *                       e o que ela criou sem mandar para ninguém, sem as
      *                       tarefas que ficaram num projeto de onde ela saiu.
      */
     public static function personalTasks(User $user): Builder
     {
         return Task::query()
-            ->where('user_id', $user->id)
+            ->where(fn (Builder $q) => $q
+                ->where('assignee_id', $user->id)
+                ->orWhere(fn (Builder $own) => $own->where('user_id', $user->id)->whereNull('assignee_id')))
             ->where(fn (Builder $q) => $q->whereNull('project_id')->orWhereIn('project_id', self::memberOf($user)));
     }
 
