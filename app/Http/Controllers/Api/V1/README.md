@@ -43,7 +43,7 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 
 - `GET /notices`: `{ data, unread_count }`, os 30 mais recentes da pessoa (`kind`, `text`, `link`, `read_at`, `created_at`). `POST /notices/read` marca todos como vistos (204).
 - Quem cria é `App\Notices\Notifier::notify($pessoa, $tipo, $frase, $link)`; o link é sempre um caminho do app.
-- Tipos: `convite` (para quem já tem conta confirmada com o e-mail convidado), `convite_aceito` (para quem convidou), `membro_removido`, `tarefa_recebida`, `tarefa_aceita`, `tarefa_recusada` (com o motivo), `bastao_tomado` e `bastao_liberado` (ADR-027).
+- Tipos: `convite` (para quem já tem conta confirmada com o e-mail convidado), `convite_aceito` (para quem convidou), `membro_removido`, `tarefa_recebida`, `tarefa_aceita`, `tarefa_recusada` (com o motivo), `bastao_tomado` e `bastao_liberado` (ADR-027) e `mencao` (ADR-028).
 - Resumo diário por e-mail (`php artisan rumo:resumo-avisos`, agendado às 8h de Brasília em `routes/console.php`): um e-mail por pessoa com os avisos não vistos que ainda não foram por e-mail (`notices.emailed_at`), só para e-mail confirmado. `GET`/`PUT /settings/notices` (`{ digest }`) liga e desliga. Sem quem rode o agendador (no Render, um Cron Job com `php artisan schedule:run`), o resumo não sai.
 
 ## Bastão e sessões de trabalho (ADR-027)
@@ -65,6 +65,18 @@ JWT em cookie HttpOnly (validade de 7 dias), revogado no logout. Login e cadastr
 - Quem sai do projeto, ou a tarefa que sai dele, devolve a tarefa a quem criou e solta os bastões.
 
 ---
+
+## Conversa (ADR-028)
+
+Toda conversa é de um projeto ou de uma tarefa dele. Quem vê é `WorkAccess::messages()`: os membros, e cada um só o que foi escrito desde `sees_messages_since`. Vale para toda rota abaixo; quem não vê recebe 404.
+
+- `GET /projects/{id}/messages` e `GET /tasks/{id}/messages`: `{ data, has_more, cursor }`, as 50 mais novas em ordem de tempo. `?before={id}` traz as 50 anteriores; `?since={cursor}` traz o que mudou (nova, editada, apagada, decisão) desde a última resposta. O cursor volta 10 segundos de propósito: o front junta pelo id.
+- `POST /projects/{id}/messages` (`body` até 4.000, `task_id` de uma tarefa do projeto, `mentions` com ids de pessoas, `tasks` com ids de tarefas; limite `messages`, 30 por minuto). Só valem pessoas e tarefas do projeto; a menção gera o aviso `mencao`.
+- `PATCH /messages/{id}` e `DELETE /messages/{id}`: só quem escreveu (403 para os outros membros). Apagar tira o texto, as marcas e a decisão.
+- `PUT /messages/{id}/decision` (`decision` booleano), por qualquer membro; `GET /projects/{id}/decisions` lista as marcadas.
+- `POST /messages/{id}/task`: a mensagem vira tarefa no projeto (título da primeira linha, texto na descrição, `source_message_id`); 201 ao criar, 200 com a mesma tarefa se já virou.
+- `POST /projects/{id}/messages/read` e `POST /tasks/{id}/messages/read`: marca a conversa como lida. `unread_messages` sai em `GET /projects` e `GET /projects/{id}`.
+- O trabalho vira linha (`kind` event) por `Conversations::event`, só em projeto com mais de uma pessoa: concluir, pegar e tomar o bastão, liberar (com a nota), liberação depois de 24 horas, enviar, aceitar e recusar tarefa.
 
 ## Tarefas (Tasks)
 

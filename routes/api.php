@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\HabitCheckinController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\InviteController;
 use App\Http\Controllers\Api\V1\LlmSettingsController;
+use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ProjectInviteController;
@@ -119,6 +120,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/invites/accept', [InviteController::class, 'acceptByToken'])->middleware('throttle:invite-accept');
         Route::post('/invites/{invite}/accept', [InviteController::class, 'accept'])->whereUuid('invite')->middleware('throttle:invite-accept');
         Route::post('/invites/{invite}/decline', [InviteController::class, 'decline'])->whereUuid('invite');
+
+        // Conversa do projeto e da tarefa (ADR-028): quem entrou "só a partir
+        // de agora" não recebe mensagem de antes, em nenhuma rota
+        Route::get('/projects/{project}/messages', [MessageController::class, 'projectIndex']);
+        Route::post('/projects/{project}/messages', [MessageController::class, 'store'])->middleware('throttle:messages');
+        Route::post('/projects/{project}/messages/read', [MessageController::class, 'readProject']);
+        Route::get('/projects/{project}/decisions', [MessageController::class, 'decisions']);
+        Route::get('/tasks/{task}/messages', [MessageController::class, 'taskIndex']);
+        Route::post('/tasks/{task}/messages/read', [MessageController::class, 'readTask']);
+        Route::patch('/messages/{message}', [MessageController::class, 'update'])->whereUuid('message')->middleware('throttle:messages');
+        Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->whereUuid('message');
+        Route::put('/messages/{message}/decision', [MessageController::class, 'decision'])->whereUuid('message');
+        Route::post('/messages/{message}/task', [MessageController::class, 'toTask'])->whereUuid('message');
 
         // Avisos do sino (ADR-026)
         Route::get('/notices', [NoticeController::class, 'index']);

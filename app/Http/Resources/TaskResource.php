@@ -21,6 +21,7 @@ class TaskResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'source_message_id' => $this->source_message_id,
             'status' => $this->status,
             // Só a avaliação do que aconteceu (ADR-016), e só a dificuldade (ADR-019)
             'actual_difficulty' => $this->actual_difficulty,

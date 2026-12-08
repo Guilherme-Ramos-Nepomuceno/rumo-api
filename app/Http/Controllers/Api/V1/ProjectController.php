@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Access\WorkAccess;
+use App\Conversation\Conversations;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
@@ -27,14 +28,19 @@ class ProjectController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
+        // Mensagens novas na conversa de cada projeto (ADR-028)
+        $unread = Conversations::unreadByProject($request->user(), $projects->pluck('id')->all());
+        $projects->each(fn (Project $p) => $p->setAttribute('unread_messages', $unread[$p->id] ?? 0));
+
         return ProjectResource::collection($projects);
     }
 
-    public function show(Project $project)
+    public function show(Request $request, Project $project)
     {
         Gate::authorize('view', $project);
 
         $project->load(['category', 'members', 'tasks' => fn ($q) => $q->orderBy('end_date')->with(Task::RESOURCE_RELATIONS)]);
+        $project->setAttribute('unread_messages', Conversations::unreadByProject($request->user(), [$project->id])[$project->id] ?? 0);
 
         return $this->full($project);
     }

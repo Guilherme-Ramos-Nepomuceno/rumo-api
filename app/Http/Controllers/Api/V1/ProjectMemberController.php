@@ -30,6 +30,8 @@ class ProjectMemberController extends Controller
             'my_role' => $members->firstWhere('user_id', $me->id)?->role,
             'members' => $members->map(fn (ProjectMember $m) => [
                 'id' => $m->id,
+                // Para marcar a pessoa com @ na conversa (ADR-028)
+                'user_id' => $m->user_id,
                 'name' => $m->user?->name,
                 'email' => $m->user?->email,
                 'role' => $m->role,

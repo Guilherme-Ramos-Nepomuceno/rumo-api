@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Task;
@@ -20,6 +21,10 @@ use Illuminate\Database\Eloquent\Builder;
  * mexe num projeto: os membros dele. Excluir a tarefa é de quem a criou ou de
  * um dono do projeto; mudar o status do projeto, excluí-lo e cuidar dos
  * membros é só dos donos.
+ *
+ * A conversa (ADR-028) é dos membros do projeto, e cada um vê só o que foi
+ * escrito desde `sees_messages_since` (vazio vê tudo): toda rota de mensagem,
+ * contagem e decisão passa por `messages()`.
  */
 final class WorkAccess
 {
@@ -49,6 +54,25 @@ final class WorkAccess
                 ->where('assignee_id', $user->id)
                 ->orWhere(fn (Builder $own) => $own->where('user_id', $user->id)->whereNull('assignee_id')))
             ->where(fn (Builder $q) => $q->whereNull('project_id')->orWhereIn('project_id', self::memberOf($user)));
+    }
+
+    /**
+     * @return Builder<Message> As mensagens que a pessoa vê: dos projetos em
+     *                          que está, escritas desde que ela vê a conversa.
+     */
+    public static function messages(User $user): Builder
+    {
+        return Message::query()->whereExists(fn ($q) => $q->selectRaw('1')
+            ->from('project_members as pm')
+            ->whereColumn('pm.project_id', 'messages.project_id')
+            ->where('pm.user_id', $user->id)
+            ->where(fn ($w) => $w->whereNull('pm.sees_messages_since')
+                ->orWhereColumn('messages.created_at', '>=', 'pm.sees_messages_since')));
+    }
+
+    public static function canSeeMessage(User $user, Message $message): bool
+    {
+        return self::messages($user)->whereKey($message->id)->exists();
     }
 
     public static function canSeeProject(User $user, Project $project): bool

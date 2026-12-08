@@ -56,6 +56,8 @@ class Task extends Model
         'completed_at',
         'tracks_time',
         'comments',
+        // Mensagem da conversa que virou esta tarefa (ADR-028)
+        'source_message_id',
     ];
 
     protected $casts = [

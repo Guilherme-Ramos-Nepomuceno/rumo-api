@@ -40,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
         // Convites (ADR-026): quem convida em massa e quem tenta adivinhar o token
         RateLimiter::for('invites', fn (Request $request) => Limit::perHour(30)->by('invites|'.$request->user()?->id));
         RateLimiter::for('invite-lookup', fn (Request $request) => Limit::perMinute(30)->by('invite-lookup|'.self::clientIp($request)));
+        // Conversa (ADR-028): escrever e editar, por pessoa
+        RateLimiter::for('messages', fn (Request $request) => Limit::perMinute(30)->by('messages|'.$request->user()?->id));
         RateLimiter::for('invite-accept', fn (Request $request) => Limit::perMinute(10)->by('invite-accept|'.$request->user()?->id));
     }
 

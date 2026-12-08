@@ -2,6 +2,7 @@
 
 namespace App\Work;
 
+use App\Conversation\Conversations;
 use App\Models\Baton;
 use App\Models\Subtask;
 use App\Models\Task;
@@ -39,8 +40,19 @@ final class Batons
         }
 
         WorkTime::adoptLegacy($task);
-        $baton = self::take($task, self::target($task, $user, $stepId), $user, $takeOver);
+        $step = self::target($task, $user, $stepId);
+        $before = Baton::where('key', Baton::keyFor($task, $step))->first();
+        $baton = self::take($task, $step, $user, $takeOver);
         WorkTime::sync($task);
+
+        // Na conversa (ADR-028), só quando o bastão muda de mãos: voltar ao
+        // próprio bastão guardado não vira linha
+        $previous = $before?->getAttribute('user_id');
+        if ($previous !== $user->id) {
+            $what = $step ? "a etapa {$step->title} de {$task->title}" : "o bastão de {$task->title}";
+            $from = $previous ? User::find($previous)?->name : null;
+            Conversations::event($task, $user, $from ? 'baton_taken_over' : 'baton_taken', "pegou {$what}".($from ? ", que estava com {$from}" : ''));
+        }
 
         return $baton;
     }
@@ -69,6 +81,10 @@ final class Batons
         });
 
         WorkTime::sync($task);
+
+        if ($release) {
+            Conversations::event($task, $user, 'baton_released', "liberou {$task->title}".($note !== null && trim($note) !== '' ? '. Onde parou: '.trim($note) : ''));
+        }
     }
 
     /**
@@ -174,6 +190,7 @@ final class Batons
                 continue;
             }
             $released++;
+            Conversations::event($baton->task, null, 'baton_idle', "O bastão de {$baton->task->title} ficou livre depois de 24 horas parado.");
             Notifier::notify(
                 $holder,
                 'bastao_liberado',

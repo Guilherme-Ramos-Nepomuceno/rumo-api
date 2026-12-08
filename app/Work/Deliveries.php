@@ -3,6 +3,7 @@
 namespace App\Work;
 
 use App\Access\WorkAccess;
+use App\Conversation\Conversations;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Task;
@@ -95,6 +96,9 @@ final class Deliveries
             Notifier::notify($recipient, 'tarefa_recebida', "{$from->name} mandou a tarefa {$task->title} para você.", '/home');
         }
 
+        $to = $toUserId !== null ? User::find($toUserId)?->name : $email;
+        Conversations::event($task, $from, 'delivery_sent', "mandou {$task->title} para {$to}");
+
         return ['delivery' => $delivery, 'invite_link' => $link];
     }
 
@@ -116,6 +120,7 @@ final class Deliveries
         if ($sender && $sender->id !== $user->id) {
             Notifier::notify($sender, 'tarefa_aceita', "{$user->name} aceitou a tarefa {$task->title}.", '/projetos/'.$task->project_id);
         }
+        Conversations::event($task, $user, 'delivery_accepted', "aceitou {$task->title}");
 
         return $task;
     }
@@ -135,6 +140,9 @@ final class Deliveries
         $task = $delivery->task;
         if ($sender && $task && $sender->id !== $user->id) {
             Notifier::notify($sender, 'tarefa_recusada', "{$user->name} recusou a tarefa {$task->title}: {$reason}", '/projetos/'.$task->project_id);
+        }
+        if ($task) {
+            Conversations::event($task, $user, 'delivery_declined', "recusou {$task->title}: {$reason}");
         }
     }
 

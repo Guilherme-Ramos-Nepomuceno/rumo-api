@@ -41,6 +41,8 @@ class ProjectResource extends JsonResource
             ...$this->summary(),
             'member_count' => $this->members->count(),
             'my_role' => $this->members->firstWhere('user_id', $request->user()?->id)?->role,
+            // Mensagens novas para quem pediu (ADR-028), só na lista e no detalhe
+            'unread_messages' => (int) ($this->resource->getAttribute('unread_messages') ?? 0),
             'tasks' => $this->when($this->withTasks, fn () => TaskResource::collection($this->tasks)),
         ];
     }

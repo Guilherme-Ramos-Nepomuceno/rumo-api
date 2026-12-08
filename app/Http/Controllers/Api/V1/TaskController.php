@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Access\WorkAccess;
+use App\Conversation\Conversations;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CategoryResource;
 use App\Http\Resources\TaskResource;
@@ -304,6 +305,9 @@ class TaskController extends Controller
             $statusChanged = isset($data['status']) && $data['status'] !== $previousStatus;
             if ($task->status === 'completed') {
                 Batons::finish($task);
+                if ($statusChanged) {
+                    Conversations::completed($task, $user);
+                }
             } elseif ($statusChanged && $task->status === 'in-progress' && $task->tracks_time !== false) {
                 Batons::play($task, $user);
             } elseif ($statusChanged && $task->status === 'paused') {
@@ -375,6 +379,7 @@ class TaskController extends Controller
             Batons::stepsClosed($task, $this->justClosed($task, $openSteps), $user);
             Batons::finish($task);
             WorkTime::sync($task);
+            Conversations::completed($task, $user);
 
             // Trata recorrência
             $this->recurrenceService->handleRecurrence($task, $tz);
