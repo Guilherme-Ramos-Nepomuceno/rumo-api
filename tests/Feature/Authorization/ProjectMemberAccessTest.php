@@ -109,6 +109,29 @@ class ProjectMemberAccessTest extends TestCase
         $this->assertModelMissing($doMembro);
     }
 
+    public function test_membro_nao_tira_do_projeto_a_tarefa_de_outra_pessoa(): void
+    {
+        // Antes: o membro levava a tarefa para um projeto seu, virava dono dela lá e a excluía
+        $dele = $this->actingAsJwt($this->membro)->postJson('/api/v1/projects', ['title' => 'Meu canto'])
+            ->assertCreated()->json('data.id');
+
+        $this->actingAsJwt($this->membro)->putJson("/api/v1/tasks/{$this->daDona->id}", ['project_id' => $dele])->assertForbidden();
+        $this->actingAsJwt($this->membro)->putJson("/api/v1/tasks/{$this->daDona->id}", ['project_id' => null])->assertForbidden();
+        $this->actingAsJwt($this->membro)->deleteJson("/api/v1/tasks/{$this->daDona->id}")->assertForbidden();
+        $this->assertSame($this->projeto->id, $this->daDona->fresh()->project_id);
+
+        // Editar sem mexer no projeto continua livre, mandando o mesmo projeto ou nenhum
+        $this->actingAsJwt($this->membro)
+            ->putJson("/api/v1/tasks/{$this->daDona->id}", ['title' => 'Orçar a pia', 'project_id' => $this->projeto->id])
+            ->assertOk();
+
+        // Quem criou tira a própria tarefa; o dono tira a de qualquer pessoa
+        $doMembro = Task::factory()->for($this->membro)->create(['project_id' => $this->projeto->id]);
+        $this->actingAsJwt($this->membro)->putJson("/api/v1/tasks/{$doMembro->id}", ['project_id' => $dele])->assertOk();
+        $this->actingAsJwt($this->dona)->putJson("/api/v1/tasks/{$this->daDona->id}", ['project_id' => null])->assertOk();
+        $this->assertNull($this->daDona->fresh()->project_id);
+    }
+
     public function test_quem_esta_fora_recebe_404_em_toda_rota_de_tarefa_etapa_e_projeto(): void
     {
         $as = $this->actingAsJwt($this->deFora);

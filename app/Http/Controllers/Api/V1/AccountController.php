@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Account\EmailConfirmation;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
@@ -129,13 +130,14 @@ class AccountController extends Controller
             ],
             'categories' => $user->categories()
                 ->get(['id', 'label', 'icon', 'color', 'created_at']),
-            'tasks' => $user->tasks()
+            // O que criou e ainda vê: nada de um projeto de onde saiu (ADR-026)
+            'tasks' => WorkAccess::createdTasks($user)
                 ->with('subtasks:id,task_id,title,estimated_time,elapsed_time,completed,order,completed_at')
                 ->orderBy('created_at')
                 ->get()
                 ->makeHidden(['user_id']),
             // Projetos (ADR-025); cada tarefa diz o seu no project_id
-            'projects' => $user->projects()
+            'projects' => WorkAccess::createdProjects($user)
                 ->orderBy('created_at')
                 ->get(['id', 'title', 'description', 'category_id', 'target_date', 'status', 'created_at']),
             // Os projetos em que está, com o papel (ADR-026)

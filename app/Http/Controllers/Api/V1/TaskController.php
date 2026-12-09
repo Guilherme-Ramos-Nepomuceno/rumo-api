@@ -213,6 +213,11 @@ class TaskController extends Controller
             'subtasks.*.difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
         ]);
 
+        // Tirar do projeto (para outro ou para nenhum) é de quem pode excluir (ADR-026)
+        if (array_key_exists('project_id', $data) && $data['project_id'] !== $task->project_id) {
+            Gate::authorize('move', $task);
+        }
+
         if (array_key_exists('category_id', $data)) {
             $resolvedCategoryId = Category::resolveId($data['category_id']);
             // Nunca apaga uma categoria existente se o front enviou vazio/legado inválido por perda de referência
@@ -442,9 +447,25 @@ class TaskController extends Controller
         return response()->json(null, 204);
     }
 
+    /**
+     * Limpa a rotina pessoal, mas só apaga o que a pessoa pode excluir: o que
+     * ela criou. A tarefa que outra pessoa mandou para ela (ADR-027) volta
+     * para quem a criou, com o bastão dela solto.
+     */
     public function clear(Request $request)
     {
-        WorkAccess::personalTasks($request->user())->delete();
+        $user = $request->user();
+
+        DB::transaction(function () use ($user) {
+            $received = WorkAccess::personalTasks($user)->where('user_id', '!=', $user->id)->get();
+            foreach ($received as $task) {
+                Batons::releaseAllOf($task, $user);
+                $task->forceFill(['assignee_id' => null])->save();
+                WorkTime::sync($task);
+            }
+
+            WorkAccess::personalTasks($user)->where('user_id', $user->id)->delete();
+        });
 
         return response()->json(['message' => 'All tasks cleared successfully'], 200);
     }

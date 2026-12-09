@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Habit;
 use App\Models\ShareLink;
@@ -11,8 +12,9 @@ use App\Models\Task;
  * Página pública de um link de compartilhamento (ADR-012). Sem login: o token
  * é a chave. Devolve só os campos que o texto da fase 4 usa, e os extras
  * (tempo, como foi) só quando a pessoa os marcou. Nada de ids, categoria,
- * nem e-mails. Link vencido, desativado ou de item apagado
- * responde 404, sem dizer qual dos casos.
+ * nem e-mails. Link vencido, desativado, de item apagado ou de tarefa que
+ * quem compartilhou não vê mais (saiu do projeto, ADR-026) responde 404, sem
+ * dizer qual dos casos.
  */
 class PublicShareController extends Controller
 {
@@ -38,8 +40,12 @@ class PublicShareController extends Controller
 
     private function task(ShareLink $link): ?array
     {
-        $task = Task::with('subtasks')->where('user_id', $link->user_id)->find($link->target_id);
-        if ($task === null) {
+        $owner = $link->user;
+        if ($owner === null) {
+            return null;
+        }
+        $task = WorkAccess::createdTasks($owner)->with('subtasks')->find($link->target_id);
+        if (! $task instanceof Task) {
             return null;
         }
 

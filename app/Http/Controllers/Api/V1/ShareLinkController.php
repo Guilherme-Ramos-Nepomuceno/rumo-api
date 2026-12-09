@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Access\WorkAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Habit;
 use App\Models\ShareLink;
-use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +26,7 @@ class ShareLinkController extends Controller
                 ->orderByDesc('created_at')
                 ->get();
 
-            $taskTitles = Task::where('user_id', $user->id)
+            $taskTitles = WorkAccess::createdTasks($user)
                 ->whereIn('id', $links->where('kind', 'task')->pluck('target_id'))
                 ->pluck('title', 'id');
             $habitTitles = Habit::where('user_id', $user->id)
@@ -99,13 +99,16 @@ class ShareLinkController extends Controller
         return response()->noContent();
     }
 
-    /** O item existe e é da pessoa. 404 no resto, sem dizer por quê. */
+    /**
+     * O item existe e é da pessoa: a tarefa, ela criou e ainda vê (ADR-026),
+     * nada de um projeto de onde saiu. 404 no resto, sem dizer por quê.
+     */
     private function authorizeTarget(Request $request, string $kind, string $targetId): void
     {
         $user = $request->user();
 
         if ($kind === 'task') {
-            abort_unless(Task::where('user_id', $user->id)->whereKey($targetId)->exists(), 404);
+            abort_unless(WorkAccess::createdTasks($user)->whereKey($targetId)->exists(), 404);
 
             return;
         }

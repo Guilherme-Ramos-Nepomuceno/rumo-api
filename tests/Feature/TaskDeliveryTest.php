@@ -204,6 +204,23 @@ class TaskDeliveryTest extends TestCase
         $this->assertContains($this->tarefa->id, $this->kanbanIds($this->ana));
     }
 
+    public function test_limpar_as_tarefas_devolve_a_recebida_em_vez_de_apagar(): void
+    {
+        $this->mandar($this->ana, ['to_user_id' => $this->bruno->id])->assertCreated();
+        $this->actingAsJwt($this->bruno)->postJson("/api/v1/deliveries/{$this->recebida()->id}/accept")->assertOk();
+        $this->actingAsJwt($this->bruno)->postJson("/api/v1/tasks/{$this->tarefa->id}/play")->assertOk();
+        $propria = Task::factory()->create(['user_id' => $this->bruno->id, 'project_id' => $this->projeto->id]);
+
+        $this->actingAsJwt($this->bruno)->deleteJson('/api/v1/tasks')->assertOk();
+
+        $this->assertModelMissing($propria);
+        $this->assertModelExists($this->tarefa);
+        $this->assertNull($this->tarefa->fresh()->assignee_id);
+        $this->assertNull($this->tarefa->fresh()->active_started_at);
+        $this->assertContains($this->tarefa->id, $this->kanbanIds($this->ana));
+        $this->assertSame([], $this->kanbanIds($this->bruno));
+    }
+
     public function test_tirar_a_tarefa_do_projeto_tira_quem_estava_com_ela(): void
     {
         $this->mandar($this->ana, ['to_user_id' => $this->bruno->id])->assertCreated();

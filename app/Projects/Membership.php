@@ -4,6 +4,7 @@ namespace App\Projects;
 
 use App\Models\Project;
 use App\Models\ProjectMember;
+use App\Models\ShareLink;
 use App\Models\Task;
 use App\Models\User;
 use App\Notices\Notifier;
@@ -48,6 +49,7 @@ final class Membership
 
         $member->delete();
         Deliveries::forgetMember($member->project_id, $member->user_id);
+        self::dropShareLinks($member);
     }
 
     /** Um dono tira outra pessoa do projeto; ela recebe um aviso. */
@@ -55,6 +57,7 @@ final class Membership
     {
         $member->delete();
         Deliveries::forgetMember($member->project_id, $member->user_id);
+        self::dropShareLinks($member);
 
         $removed = $member->user;
         $project = $member->project;
@@ -119,6 +122,18 @@ final class Membership
                 Task::where('project_id', $projectId)->where('user_id', $user->id)->update(['user_id' => $heir]);
             }
         });
+    }
+
+    /**
+     * Quem sai deixa de ver as tarefas do projeto: os links públicos que fez
+     * delas caem junto, e não voltam se a pessoa entrar de novo.
+     */
+    private static function dropShareLinks(ProjectMember $member): void
+    {
+        ShareLink::where('user_id', $member->user_id)
+            ->where('kind', 'task')
+            ->whereIn('target_id', Task::where('project_id', $member->project_id)->select('id'))
+            ->delete();
     }
 
     private static function ensureAnotherOwner(ProjectMember $member, string $field, string $message): void

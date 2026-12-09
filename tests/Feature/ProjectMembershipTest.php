@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectMember;
+use App\Models\ShareLink;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,6 +105,49 @@ class ProjectMembershipTest extends TestCase
 
         // A dona continua vendo a tarefa no projeto
         $this->actingAsJwt($this->dona)->getJson("/api/v1/tasks/{$tarefa->id}")->assertOk();
+    }
+
+    public function test_quem_sai_perde_o_link_publico_e_a_exportacao_das_tarefas_do_projeto(): void
+    {
+        $tarefa = Task::factory()->for($this->membro)->create(['project_id' => $this->projeto->id, 'title' => 'Orçar a bancada']);
+        $pessoal = Task::factory()->for($this->membro)->create(['project_id' => null]);
+        $dele = Project::factory()->for($this->membro)->create(['title' => 'Mudança']);
+        $link = fn (Task $t) => ['kind' => 'task', 'target_id' => $t->id, 'includes' => ['time', 'comments']];
+
+        $token = $this->actingAsJwt($this->membro)->postJson('/api/v1/share-links', $link($tarefa))
+            ->assertCreated()->json('link.token');
+        $this->withoutToken()->getJson("/api/v1/public/shares/{$token}")->assertOk();
+
+        $this->actingAsJwt($this->dona)->deleteJson($this->url($this->doMembro))->assertNoContent();
+
+        // O link antigo cai, e não dá para fazer outro
+        $this->assertSame(0, ShareLink::where('token', $token)->count());
+        $this->withoutToken()->getJson("/api/v1/public/shares/{$token}")->assertNotFound();
+        $this->actingAsJwt($this->membro)->postJson('/api/v1/share-links', $link($tarefa))->assertNotFound();
+        $this->actingAsJwt($this->membro)->postJson('/api/v1/share-links', $link($pessoal))->assertCreated();
+
+        $export = $this->actingAsJwt($this->membro)->getJson('/api/v1/account/export')->assertOk();
+        $this->assertSame([$pessoal->id], $export->json('tasks.*.id'));
+        $this->assertSame([$dele->id], $export->json('projects.*.id'));
+    }
+
+    public function test_link_publico_cai_quando_quem_compartilhou_perde_a_tarefa(): void
+    {
+        // Mesmo sem passar pela saída (link de antes desta regra), a página confere quem vê
+        $tarefa = Task::factory()->for($this->membro)->create(['project_id' => $this->projeto->id]);
+        $link = ShareLink::create([
+            'user_id' => $this->membro->id,
+            'token' => ShareLink::newToken(),
+            'kind' => 'task',
+            'target_id' => $tarefa->id,
+            'includes' => [],
+            'timezone' => 'America/Sao_Paulo',
+        ]);
+        $this->withoutToken()->getJson("/api/v1/public/shares/{$link->token}")->assertOk();
+
+        $this->doMembro->delete();
+
+        $this->withoutToken()->getJson("/api/v1/public/shares/{$link->token}")->assertNotFound();
     }
 
     public function test_o_ultimo_dono_nao_sai_e_quem_esta_sozinho_exclui_em_vez_de_sair(): void

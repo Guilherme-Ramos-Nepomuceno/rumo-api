@@ -19,9 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Tarefa sem projeto é de quem a criou. Tarefa num projeto é dos membros do
  * projeto: quem sai ou é removido deixa as tarefas que criou lá. Quem vê e
- * mexe num projeto: os membros dele. Excluir a tarefa é de quem a criou ou de
- * um dono do projeto; mudar o status do projeto, excluí-lo e cuidar dos
- * membros é só dos donos.
+ * mexe num projeto: os membros dele. Excluir a tarefa, e tirá-la do projeto
+ * (para outro ou para nenhum), é de quem a criou ou de um dono do projeto;
+ * mudar o status do projeto, excluí-lo e cuidar dos membros é só dos donos.
+ * O link público e a exportação da conta usam `createdTasks()`: o que a
+ * pessoa criou e ainda vê, nada de um projeto de onde ela saiu.
  *
  * A conversa (ADR-028) é dos membros do projeto, e cada um vê só o que foi
  * escrito desde `sees_messages_since` (vazio vê tudo): toda rota de mensagem,
@@ -49,6 +51,21 @@ final class WorkAccess
         return Task::query()->where(fn (Builder $q) => $q
             ->where(fn (Builder $own) => $own->where('user_id', $user->id)->whereNull('project_id'))
             ->orWhereIn('project_id', self::memberOf($user)));
+    }
+
+    /**
+     * @return Builder<Task> O que a pessoa criou e ainda vê: sem as tarefas que
+     *                       ficaram num projeto de onde ela saiu.
+     */
+    public static function createdTasks(User $user): Builder
+    {
+        return self::tasks($user)->where('user_id', $user->id);
+    }
+
+    /** @return Builder<Project> Os projetos que a pessoa criou e em que ainda está. */
+    public static function createdProjects(User $user): Builder
+    {
+        return self::projects($user)->where('user_id', $user->id);
     }
 
     /**
@@ -117,6 +134,18 @@ final class WorkAccess
         $role = self::roleIn($user, $task->project_id);
 
         return $role === ProjectMember::OWNER || ($role !== null && $task->user_id === $user->id);
+    }
+
+    /**
+     * Tirar a tarefa do projeto dela, para outro ou para nenhum: a mesma regra
+     * de excluir, senão um membro a levava para um projeto seu e a excluía de
+     * lá. Pôr no projeto uma tarefa sem projeto é de quem a vê.
+     */
+    public static function canMoveTask(User $user, Task $task): bool
+    {
+        return $task->project_id === null
+            ? self::canSeeTask($user, $task)
+            : self::canDeleteTask($user, $task);
     }
 
     /** @return Builder<ProjectMember> Ids dos projetos da pessoa, para usar em whereIn. */
