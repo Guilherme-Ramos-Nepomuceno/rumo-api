@@ -34,22 +34,25 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
 
     // Auth Routes — limitadas por IP contra força bruta e criação de contas em massa
-    // (limitadores definidos no AppServiceProvider)
-    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    // (limitadores definidos no AppServiceProvider). `front`: só pelo proxy do
+    // front, que garante o IP; quem chama a API direto forjaria o IP e escaparia
+    // do limite
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware(['front', 'throttle:register']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware(['front', 'throttle:login']);
 
     // Link público de compartilhamento (ADR-012): sem login, o token é a chave.
     // Limite por IP contra quem tenta adivinhar tokens
     Route::get('/public/shares/{token}', [PublicShareController::class, 'show'])
         ->where('token', '[0-9a-f]{32}')
-        ->middleware('throttle:public-share');
+        ->middleware(['front', 'throttle:public-share']);
 
     // Convite (ADR-026): o que o link mostra a quem ainda não entrou. O token
     // vai no corpo, nunca na URL (ADR-022)
-    Route::post('/public/invites/lookup', [InviteController::class, 'preview'])->middleware('throttle:invite-lookup');
+    Route::post('/public/invites/lookup', [InviteController::class, 'preview'])->middleware(['front', 'throttle:invite-lookup']);
 
     // rumo login (ADR-030): o terminal abre o pedido e pergunta se já pode
-    // entrar. Sem login; o segredo do pedido vai no corpo
+    // entrar. Sem login; o segredo do pedido vai no corpo. O terminal chama a
+    // API direto, então o IP aqui pode ser forjado: o limite só segura o volume
     Route::post('/terminal/login', [TerminalLoginController::class, 'start'])->middleware('throttle:terminal-start');
     Route::post('/terminal/login/poll', [TerminalLoginController::class, 'poll'])->middleware('throttle:terminal-poll');
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AllowsTerminal;
+use App\Http\Middleware\FromFront;
 use App\Http\Middleware\JwtAuthenticate;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +19,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt.auth' => JwtAuthenticate::class,
             // Rota que o token do terminal pode chamar (ADR-030)
             'terminal' => AllowsTerminal::class,
+            // Rota só do navegador: exige o segredo do proxy do front (ADR-001)
+            'front' => FromFront::class,
         ]);
+        // Quem chama direto é recusado antes de contar no limite por IP
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: FromFront::class,
+        );
         // Sem isto o Laravel roda o throttle antes do jwt.auth: os limitadores
         // por usuário ("account") não teriam usuário e virariam um limite
         // único compartilhado por todo mundo
@@ -28,8 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
         $middleware->redirectGuestsTo(fn () => null);
         // Atrás do balanceador do Render: TRUSTED_PROXIES=* faz o $request->ip()
-        // usar o X-Forwarded-For que ele preenche. Não ligar sem um proxy na
-        // frente que reescreva esse header — o cliente poderia forjar o IP.
+        // usar o X-Forwarded-For. O Render acrescenta a esse header sem limpar o
+        // que o cliente mandou, então o $request->ip() pode ser forjado por quem
+        // chama a API direto: limite que importa usa o IP do proxy do front
+        // (rotas com `front`) ou a pessoa logada, nunca só o $request->ip().
         if ($trustedProxies = env('TRUSTED_PROXIES')) {
             $middleware->trustProxies(at: $trustedProxies);
         }

@@ -168,20 +168,48 @@ class AuthTest extends TestCase
             ->assertTooManyRequests();
     }
 
-    public function test_ip_forjado_sem_o_segredo_do_proxy_e_ignorado(): void
+    public function test_ip_forjado_sem_o_segredo_do_proxy_e_recusado(): void
     {
         config(['services.front_proxy.secret' => 'segredo-do-proxy']);
         $user = User::factory()->create(['password' => self::SENHA]);
 
-        for ($i = 0; $i < 5; $i++) {
-            $this->withHeaders(['X-Rumo-Proxy-Secret' => 'chute', 'X-Rumo-Client-Ip' => "198.51.100.{$i}"])
-                ->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'errada']);
-        }
-
-        // Trocar o IP forjado a cada tentativa não escapa do limite
-        $this->withHeaders(['X-Rumo-Proxy-Secret' => 'chute', 'X-Rumo-Client-Ip' => '198.51.100.99'])
+        // Segredo errado ou ausente: o pedido veio direto na API e nem chega a
+        // tentar a senha, com qualquer IP que diga ter
+        $this->withHeaders(['X-Rumo-Proxy-Secret' => 'chute', 'X-Rumo-Client-Ip' => '198.51.100.1'])
             ->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => self::SENHA])
-            ->assertTooManyRequests();
+            ->assertForbidden();
+        $this->withHeaders(['X-Forwarded-For' => '198.51.100.2'])
+            ->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => self::SENHA])
+            ->assertForbidden();
+    }
+
+    /**
+     * Com TRUSTED_PROXIES=* no Render, o X-Forwarded-For vira o IP do pedido,
+     * e o Render não limpa o que o cliente manda: trocar o header a cada
+     * tentativa escapava do limite de login, cadastro, link público e prévia
+     * do convite. Essas rotas agora só aceitam o pedido vindo do front.
+     */
+    public function test_rotas_do_navegador_exigem_o_segredo_do_proxy(): void
+    {
+        config(['services.front_proxy.secret' => 'segredo-do-proxy']);
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Pessoa', 'email' => 'nova@example.com', 'password' => self::SENHA, 'password_confirmation' => self::SENHA,
+        ])->assertForbidden();
+        $this->getJson('/api/v1/public/shares/'.str_repeat('a', 32))->assertForbidden();
+        $this->postJson('/api/v1/public/invites/lookup', ['token' => str_repeat('a', 48)])->assertForbidden();
+        $this->assertDatabaseMissing('users', ['email' => 'nova@example.com']);
+
+        // O terminal continua chamando a API direto
+        $this->postJson('/api/v1/terminal/login', ['device_name' => 'notebook'])->assertSuccessful();
+    }
+
+    public function test_em_producao_sem_segredo_as_rotas_do_navegador_falham_fechadas(): void
+    {
+        config(['services.front_proxy.secret' => null]);
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'x'])->assertStatus(503);
     }
 
     public function test_logout_nao_derruba_as_outras_sessoes(): void
