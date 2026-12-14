@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Email\EmailGateway;
 use App\Email\RecordingEmailGateway;
+use App\Models\Baton;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectInvite;
@@ -11,6 +12,7 @@ use App\Models\ProjectMember;
 use App\Models\Task;
 use App\Models\TaskDelivery;
 use App\Models\User;
+use App\Models\WorkSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -231,5 +233,30 @@ class TaskDeliveryTest extends TestCase
         $this->assertNull($this->tarefa->fresh()->assignee_id);
         $this->assertNotContains($this->tarefa->id, $this->kanbanIds($this->bruno));
         $this->assertContains($this->tarefa->id, $this->kanbanIds($this->ana));
+    }
+
+    /**
+     * Excluir o projeto anula o project_id pela chave estrangeira, sem passar
+     * pelo Eloquent: a tarefa recebida ficava no Kanban de quem a recebeu (que
+     * a lia e mexia) e sumia do de quem a criou, com o bastão ainda preso.
+     */
+    public function test_excluir_o_projeto_devolve_a_tarefa_para_quem_criou(): void
+    {
+        $this->mandar($this->ana, ['to_user_id' => $this->bruno->id])->assertCreated();
+        $this->actingAsJwt($this->bruno)->postJson("/api/v1/deliveries/{$this->recebida()->id}/accept")->assertOk();
+        $this->actingAsJwt($this->bruno)->postJson("/api/v1/tasks/{$this->tarefa->id}/play")->assertOk();
+        // Pausar guarda o bastão
+        $this->actingAsJwt($this->bruno)->postJson("/api/v1/tasks/{$this->tarefa->id}/pause")->assertOk();
+
+        $this->actingAsJwt($this->ana)->deleteJson("/api/v1/projects/{$this->projeto->id}")->assertNoContent();
+
+        $tarefa = $this->tarefa->fresh();
+        $this->assertNull($tarefa->project_id);
+        $this->assertNull($tarefa->assignee_id);
+        $this->assertSame([], $this->kanbanIds($this->bruno));
+        $this->assertContains($this->tarefa->id, $this->kanbanIds($this->ana));
+        $this->actingAsJwt($this->bruno)->getJson("/api/v1/tasks/{$this->tarefa->id}")->assertNotFound();
+        $this->assertSame(0, Baton::where('task_id', $this->tarefa->id)->whereNotNull('user_id')->count());
+        $this->assertSame(0, WorkSession::where('task_id', $this->tarefa->id)->whereNull('ended_at')->count());
     }
 }

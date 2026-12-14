@@ -4,6 +4,7 @@ namespace App\Work;
 
 use App\Access\WorkAccess;
 use App\Conversation\Conversations;
+use App\Models\Baton;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Task;
@@ -197,12 +198,20 @@ final class Deliveries
             $task->forceFill(['assignee_id' => null])->save();
         }
 
-        // Sessões abertas de quem não vê mais a tarefa fecham
-        $open = WorkSession::where('task_id', $task->id)->whereNull('ended_at')->whereNotNull('user_id')->with('user')->get();
-        foreach ($open as $session) {
-            if ($session->user && ! WorkAccess::canSeeTask($session->user, $task)) {
-                Batons::releaseAllOf($task, $session->user);
+        // Quem não vê mais a tarefa para de trabalhar nela: fecha a sessão
+        // aberta e solta o bastão, também o guardado numa pausa
+        $working = WorkSession::where('task_id', $task->id)->whereNull('ended_at')->whereNotNull('user_id')->pluck('user_id')
+            ->merge(Baton::where('task_id', $task->id)->whereNotNull('user_id')->pluck('user_id'))
+            ->unique();
+        $released = false;
+        foreach (User::whereIn('id', $working)->get() as $user) {
+            if (! WorkAccess::canSeeTask($user, $task)) {
+                Batons::releaseAllOf($task, $user);
+                $released = true;
             }
+        }
+        if ($released) {
+            WorkTime::sync($task);
         }
     }
 

@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\Task;
+use App\Work\Deliveries;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -82,11 +84,22 @@ class ProjectController extends Controller
         return new ProjectResource($project->load(['category', 'members', 'tasks.subtasks']));
     }
 
-    /** As tarefas ficam, só sem projeto (a chave estrangeira anula o vínculo). */
+    /**
+     * As tarefas ficam, só sem projeto (a chave estrangeira anula o vínculo), e
+     * cada uma passa a ser só de quem a criou: quem a recebeu, quem trabalhava
+     * nela e as entregas pendentes saem dela. Sem isto, a tarefa recebida
+     * continuava no Kanban de quem a recebeu, que a lia e mexia, e sumia do de
+     * quem a criou (ADR-026, ADR-027).
+     */
     public function destroy(Project $project)
     {
         Gate::authorize('delete', $project);
-        $project->delete();
+
+        DB::transaction(function () use ($project) {
+            $taskIds = $project->tasks()->pluck('id');
+            $project->delete();
+            Task::whereIn('id', $taskIds)->get()->each(fn (Task $task) => Deliveries::projectChanged($task));
+        });
 
         return response()->json(null, 204);
     }
