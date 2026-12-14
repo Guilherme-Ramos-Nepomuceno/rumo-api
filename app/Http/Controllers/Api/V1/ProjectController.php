@@ -51,11 +51,11 @@ class ProjectController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:'.Task::MAX_DESCRIPTION,
             'category_id' => ['nullable', 'uuid', $this->visibleCategory($request)],
             'target_date' => 'nullable|date',
             'status' => 'in:'.Project::STATUSES_RULE,
-        ]);
+        ], Task::sizeMessages());
 
         $project = $request->user()->projects()->create($data);
 
@@ -68,11 +68,11 @@ class ProjectController extends Controller
 
         $data = $request->validate([
             'title' => 'sometimes|string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:'.Task::MAX_DESCRIPTION,
             'category_id' => ['nullable', 'uuid', $this->visibleCategory($request)],
             'target_date' => 'nullable|date',
             'status' => 'in:'.Project::STATUSES_RULE,
-        ]);
+        ], Task::sizeMessages());
 
         // Concluir, arquivar e reativar é dos donos
         if (isset($data['status']) && $data['status'] !== $project->status) {

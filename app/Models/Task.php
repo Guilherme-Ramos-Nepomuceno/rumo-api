@@ -16,6 +16,28 @@ class Task extends Model
     public const DIFFICULTIES_RULE = 'very-easy,easy,medium,hard,very-hard';
 
     /**
+     * Tamanhos máximos do que a pessoa escreve. Sem eles, um corpo de 1 MB
+     * levava milhares de etapas (uma consulta por etapa) e parava a API, e o
+     * título de etapa acima de 255 caía num erro 500 do banco.
+     */
+    public const MAX_STEPS = 100;
+
+    public const MAX_DESCRIPTION = 20000;
+
+    public const MAX_REORDER = 500;
+
+    /** @return array<string, string> As mensagens desses limites, em português. */
+    public static function sizeMessages(): array
+    {
+        return [
+            'description.max' => 'A descrição passa de '.number_format(self::MAX_DESCRIPTION, 0, ',', '.').' caracteres.',
+            'subtasks.max' => 'Uma tarefa tem até '.self::MAX_STEPS.' etapas.',
+            'subtasks.*.title.max' => 'O nome da etapa passa de 255 caracteres.',
+            'items.max' => 'Reordene até '.self::MAX_REORDER.' tarefas por vez.',
+        ];
+    }
+
+    /**
      * O que todo TaskResource carrega: a categoria (nunca cai em "Outros"),
      * as etapas, os bastões, quem está com a tarefa e o tamanho do time.
      */

@@ -112,7 +112,7 @@ class TaskController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:'.Task::MAX_DESCRIPTION,
             'status' => 'nullable|in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string',
             'project_id' => $this->ownProject($request),
@@ -130,11 +130,11 @@ class TaskController extends Controller
             'tracks_time' => 'nullable|boolean',
             // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            'subtasks' => 'nullable|array',
-            'subtasks.*.title' => 'required|string',
+            'subtasks' => 'nullable|array|max:'.Task::MAX_STEPS,
+            'subtasks.*.title' => 'required|string|max:255',
             'subtasks.*.estimated_time' => 'required|integer',
             'subtasks.*.done_criteria' => 'nullable|string|max:500',
-        ]);
+        ], Task::sizeMessages());
 
         $data['category_id'] = Category::resolveId($data['category_id'] ?? null);
         $data['tracks_time'] = $data['tracks_time'] ?? true;
@@ -174,7 +174,7 @@ class TaskController extends Controller
 
         $data = $request->validate([
             'title' => 'string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:'.Task::MAX_DESCRIPTION,
             'status' => 'in:pending,in-progress,paused,completed',
             'category_id' => 'nullable|string', // Flexível
             // null tira a tarefa do projeto; sem a chave, o projeto fica
@@ -201,9 +201,9 @@ class TaskController extends Controller
             'tracks_time' => 'nullable|boolean',
             // Comentário de quem concluiu
             'comments' => 'nullable|string|max:2000',
-            'subtasks' => 'nullable|array',
+            'subtasks' => 'nullable|array|max:'.Task::MAX_STEPS,
             'subtasks.*.id' => 'nullable|uuid',
-            'subtasks.*.title' => 'required|string',
+            'subtasks.*.title' => 'required|string|max:255',
             'subtasks.*.estimated_time' => 'required|integer',
             'subtasks.*.done_criteria' => 'nullable|string|max:500',
             'subtasks.*.completed' => 'boolean',
@@ -211,7 +211,7 @@ class TaskController extends Controller
             'subtasks.*.skipped' => 'boolean',
             // Dificuldade sentida na etapa, opcional (ADR-019)
             'subtasks.*.difficulty' => 'nullable|in:'.Task::DIFFICULTIES_RULE,
-        ]);
+        ], Task::sizeMessages());
 
         // Tirar do projeto (para outro ou para nenhum) é de quem pode excluir (ADR-026)
         if (array_key_exists('project_id', $data) && $data['project_id'] !== $task->project_id) {
@@ -422,6 +422,9 @@ class TaskController extends Controller
     public function reorder(Request $request)
     {
         $user = $request->user();
+        // O tamanho antes do resto: cada item confere no banco se é da pessoa,
+        // e o Laravel roda essa consulta para todos mesmo com a lista longa demais
+        $request->validate(['items' => 'required|array|max:'.Task::MAX_REORDER], Task::sizeMessages());
         $data = $request->validate([
             'items' => 'required|array',
             // Só as tarefas do Kanban da pessoa: as que ela criou e as que estão com ela (ADR-027)
@@ -432,7 +435,7 @@ class TaskController extends Controller
             ],
             'items.*.order' => 'required|integer',
             'items.*.status' => 'required|in:pending,in-progress,paused,completed',
-        ]);
+        ], Task::sizeMessages());
 
         $this->sortService->reorderTasks($data['items'], $user);
 
