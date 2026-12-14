@@ -43,6 +43,12 @@ class ProjectInviteController extends Controller
         if ($role === ProjectMember::OWNER && ! WorkAccess::ownsProject($me, $project)) {
             abort(403, 'Só um dono convida outro dono.');
         }
+        // Abrir o histórico é do dono (ADR-026). Sem isto, um membro que entrou
+        // "só a partir de agora" convidava um e-mail seu com o histórico e lia
+        // tudo o que veio antes dele
+        if (($data['full_history'] ?? false) && ! WorkAccess::ownsProject($me, $project)) {
+            abort(403, 'Só um dono abre o histórico da conversa.');
+        }
 
         $emails = collect($data['emails'])->map(fn (string $e) => mb_strtolower(trim($e)))->unique()->values();
         $alreadyIn = $project->members()->with('user:id,email')->get()

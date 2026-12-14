@@ -226,6 +226,24 @@ class ProjectInviteTest extends TestCase
         $this->assertNull($member->sees_messages_since);
     }
 
+    /**
+     * Abrir o histórico é do dono (ADR-026): um membro que entrou "só a partir
+     * de agora" convidava um e-mail seu com o histórico e lia o que veio antes.
+     */
+    public function test_so_dono_convida_com_o_historico(): void
+    {
+        $this->actingAsJwt($this->membro)
+            ->postJson("/api/v1/projects/{$this->projeto->id}/invites", ['emails' => ['outra@example.com'], 'full_history' => true])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Só um dono abre o histórico da conversa.');
+        $this->assertDatabaseMissing('project_invites', ['email' => 'outra@example.com']);
+
+        // Sem o histórico, o membro convida normalmente
+        $this->actingAsJwt($this->membro)
+            ->postJson("/api/v1/projects/{$this->projeto->id}/invites", ['emails' => ['outra@example.com'], 'full_history' => false])
+            ->assertCreated();
+    }
+
     public function test_convite_vencido_nao_vale(): void
     {
         $token = $this->invite($this->dona, 'carla@empresa.com');
