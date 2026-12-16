@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Habit extends Model
+{
+    use HasFactory, HasUuids, SoftDeletes;
+
+    // Hábitos sem funil (ADR-016): nasce ativo e pode ser pausado.
+    protected $fillable = [
+        'user_id',
+        'title',
+        'paused_at',
+        'start_date',
+        'tracks_time',
+        'quantity_unit',
+        'weekly_target',
+        'min_version',
+        'std_version',
+        'full_version',
+        'if_then_plan',
+        'environment_cue',
+    ];
+
+    // start_date fica como string Y-m-d: é o dia do usuário, sem fuso
+    protected $casts = [
+        'paused_at' => 'datetime',
+        'tracks_time' => 'boolean',
+        'weekly_target' => 'integer',
+    ];
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return HasMany<HabitCheckin, $this> */
+    public function checkins(): HasMany
+    {
+        return $this->hasMany(HabitCheckin::class);
+    }
+}

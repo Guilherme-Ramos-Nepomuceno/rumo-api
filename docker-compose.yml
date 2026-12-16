@@ -1,20 +1,23 @@
 services:
-  # ── PHP-FPM (aplicação Laravel) ────────────────────────────────────────────
+  # ── API (PHP-FPM + nginx no mesmo container, igual ao Render) ──────────────
   app:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production          # troque para "development" em dev local
+      target: production          # o docker-compose.override.yml troca para "development"
       args:
         WWWUSER: '1000'
         WWWGROUP: '1000'
     image: rumo-api:8.5
     restart: unless-stopped
+    ports:
+      - '${APP_PORT:-8080}:8080'
     environment:
       APP_ENV: '${APP_ENV:-production}'
       APP_DEBUG: '${APP_DEBUG:-false}'
       APP_KEY: '${APP_KEY}'
-      APP_URL: '${APP_URL:-http://localhost}'
+      APP_URL: '${APP_URL:-http://localhost:8080}'
+      PORT: '8080'
       DB_CONNECTION: pgsql
       DB_HOST: pgsql
       DB_PORT: '5432'
@@ -24,6 +27,11 @@ services:
       QUEUE_CONNECTION: '${QUEUE_CONNECTION:-database}'
       CACHE_STORE: '${CACHE_STORE:-database}'
       SESSION_DRIVER: '${SESSION_DRIVER:-database}'
+      # E-mail (ADR-020): no Docker local, tudo vai para o Mailpit, nunca para
+      # uma caixa de verdade. Fixo de propósito: o .env não troca isto aqui.
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: '1025'
     volumes:
       - app-storage:/var/www/html/storage
     networks:
@@ -31,31 +39,8 @@ services:
     depends_on:
       pgsql:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "php-fpm", "-t"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
-
-  # ── Nginx (proxy reverso para PHP-FPM) ─────────────────────────────────────
-  nginx:
-    image: nginx:1.27-alpine
-    restart: unless-stopped
-    ports:
-      - '${APP_PORT:-8080}:80'
-    volumes:
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - app-storage:/var/www/html/storage:ro
-    networks:
-      - backend
-    depends_on:
-      - app
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/up"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      mailpit:
+        condition: service_started
 
   # ── PostgreSQL ─────────────────────────────────────────────────────────────
   pgsql:
@@ -78,6 +63,16 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # ── Mailpit: caixa de e-mail falsa do ambiente local (ADR-020) ───────────────
+  # Tudo o que a API envia aparece em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '${FORWARD_MAILPIT_UI_PORT:-8025}:8025'
+    networks:
+      - backend
 
 networks:
   backend:

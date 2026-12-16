@@ -11,6 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Em banco novo esta migration roda antes de create_rumo_tables (ordem dos
+        // nomes). Nesse caso não há o que alterar: a tabela já é criada com as
+        // datas nullable. Em bancos existentes o comportamento é o de sempre.
+        if (! Schema::hasTable('tasks')) {
+            return;
+        }
+
         Schema::table('tasks', function (Blueprint $table) {
             $table->dateTime('start_date')->nullable()->change();
             $table->dateTime('end_date')->nullable()->change();
@@ -22,6 +29,11 @@ return new class extends Migration
      */
     public function down(): void
     {
+        // No rollback completo, create_rumo_tables já removeu a tabela antes.
+        if (! Schema::hasTable('tasks')) {
+            return;
+        }
+
         Schema::table('tasks', function (Blueprint $table) {
             $table->dateTime('start_date')->nullable(false)->change();
             $table->dateTime('end_date')->nullable(false)->change();

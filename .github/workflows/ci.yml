@@ -1,0 +1,83 @@
+name: CI
+
+# O deploy é feito pelo Render (render.yaml) a cada push na main, mas só depois
+# que estes checks passam (autoDeployTrigger: checksPass).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Os jobs só leem o código: o token do CI não escreve no repositório, nem num
+# PR vindo de fork.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Histórico inteiro para comparar os commits do PR com a base.
+          fetch-depth: 0
+
+      # ADR-021 (no rumo, docs/adr): formato, tamanho e corpo dos commits do PR.
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 22
+      - name: Commits do PR
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-commits.mjs origin/${{ github.base_ref }}
+
+      - name: PHP 8.5 (mesma versão da imagem de produção)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath
+          coverage: none
+
+      - name: Dependências
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # ADR-023 (no rumo, docs/adr): Pint, Larastan nível 5 e nenhum marcador
+      # TODO/FIXME. Formatação fora do padrão ou erro novo de tipo barra o PR.
+      - name: Débito técnico
+        run: composer check:debt
+
+      - name: PHPUnit
+        env:
+          # Chave descartável só para a suíte (o .env não é versionado)
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: php artisan test
+
+  docker:
+    name: Build da imagem
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Garante que a imagem que o Render vai buildar continua buildando
+      - name: docker build
+        run: docker build -t rumo-api:ci .
+
+  audit:
+    # ADR-022 (no rumo, docs/adr): vulnerabilidade alta ou crítica numa
+    # dependência de produção barra o PR. Aviso sem nota de gravidade também barra.
+    name: Dependências
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer audit --locked --no-dev --ignore-severity=low --ignore-severity=medium

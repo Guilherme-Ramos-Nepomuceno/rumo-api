@@ -8,11 +8,33 @@ use Carbon\Carbon;
 class TaskRecurrenceService
 {
     /**
-     * Se a tarefa for periódica, cria um clone para a próxima ocorrência.
+     * Dias até a próxima ocorrência semanal. Com dias escolhidos (0 = domingo
+     * a 6 = sábado), é o próximo deles na mesma semana; se não houver, o
+     * primeiro da semana que vem (ou de daqui a N semanas). Sem dias
+     * escolhidos, o mesmo dia da semana N semanas depois.
+     *
+     * @param  array<int, int>  $weekdays
      */
-    public function handleRecurrence(Task $task): ?Task
+    public static function daysToNextWeekly(int $weekday, array $weekdays, int $everyWeeks): int
     {
-        if (!$task->is_periodic || !$task->periodic_unit || !$task->periodic_value) {
+        $days = $weekdays === [] ? [$weekday] : $weekdays;
+        sort($days);
+        foreach ($days as $day) {
+            if ($day > $weekday) {
+                return $day - $weekday;
+            }
+        }
+
+        return 7 * max(1, $everyWeeks) - $weekday + $days[0];
+    }
+
+    /**
+     * Se a tarefa for periódica, cria um clone para a próxima ocorrência.
+     * O fuso da pessoa decide o dia da semana do prazo.
+     */
+    public function handleRecurrence(Task $task, ?string $timezone = null): ?Task
+    {
+        if (! $task->is_periodic || ! $task->periodic_unit || ! $task->periodic_value) {
             return null;
         }
 
@@ -25,21 +47,34 @@ class TaskRecurrenceService
                 $nextEndDate->addDays($task->periodic_value);
                 break;
             case 'weeks':
-                $nextStartDate->addWeeks($task->periodic_value);
-                $nextEndDate->addWeeks($task->periodic_value);
+                $weekday = Carbon::parse($task->end_date)->setTimezone($timezone ?? config('app.user_timezone'))->dayOfWeek;
+                $days = self::daysToNextWeekly($weekday, $task->periodic_weekdays ?? [], (int) $task->periodic_value);
+                $nextStartDate->addDays($days);
+                $nextEndDate->addDays($days);
                 break;
             case 'months':
-                $nextStartDate->addMonths($task->periodic_value);
-                $nextEndDate->addMonths($task->periodic_value);
+                $nextStartDate->addMonthsNoOverflow($task->periodic_value);
+                $nextEndDate->addMonthsNoOverflow($task->periodic_value);
                 break;
+        }
+
+        // Todas as ocorrências levam o id da primeira: é a série da sequência
+        // por atividade recorrente. O clone copia o campo.
+        if (! $task->series_id) {
+            $task->forceFill(['series_id' => $task->id])->save();
         }
 
         // Criar clone limpo
         $newTask = $task->replicate([
-            'completed_at', 
-            'progress', 
-            'elapsed_time', 
-            'current_subtask_index'
+            'completed_at',
+            'progress',
+            'elapsed_time',
+            'current_subtask_index',
+            // Avaliação e cronômetro pertencem à ocorrência concluída, não à próxima
+            'actual_difficulty',
+            'rating_source',
+            'active_started_at',
+            'comments',
         ]);
 
         $newTask->status = 'pending';
@@ -50,11 +85,12 @@ class TaskRecurrenceService
         $newTask->current_subtask_index = 0;
         $newTask->save();
 
-        // Clonar subtasks também, mas resetadas
+        // Clonar subtasks também, mas resetadas: a dificuldade da etapa é da ocorrência concluída (ADR-019)
         foreach ($task->subtasks as $subtask) {
-            $newSubtask = $subtask->replicate(['completed', 'completed_at', 'elapsed_time']);
+            $newSubtask = $subtask->replicate(['completed', 'completed_at', 'elapsed_time', 'skipped', 'difficulty']);
             $newSubtask->task_id = $newTask->id;
             $newSubtask->completed = false;
+            $newSubtask->skipped = false;
             $newSubtask->elapsed_time = 0;
             $newSubtask->save();
         }

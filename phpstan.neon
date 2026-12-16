@@ -1,0 +1,13 @@
+# ADR-023: análise estática com Larastan, nível 5, sem baseline: o código
+# passa limpo hoje, então qualquer erro novo barra o PR. Subir o nível é
+# uma decisão à parte, com os erros do novo nível corrigidos no mesmo PR.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - config
+        - database
+        - routes

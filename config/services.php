@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // O front (Vercel) repassa as chamadas da API pelo próprio domínio. Com este
+    // segredo ele prova a origem e informa o IP real do usuário (X-Rumo-Client-Ip),
+    // usado no rate limit — sem ele, todo mundo apareceria com o IP da Vercel.
+    'front_proxy' => [
+        'secret' => env('FRONT_PROXY_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

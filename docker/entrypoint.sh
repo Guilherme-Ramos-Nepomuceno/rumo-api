@@ -42,12 +42,22 @@ echo "✅ Banco disponível."
 echo "🗄️  Rodando migrations..."
 php artisan migrate --force --no-interaction
 
+# Categorias do sistema (Estudo, Trabalho, Outros...). Idempotente: só cria o
+# que faltar, então pode rodar a cada deploy.
+php artisan db:seed --class=CategorySeeder --force --no-interaction
+
+# nginx: aplica a porta do $PORT (o Render define; local = 8080) no modelo
+mkdir -p /tmp/nginx/conf.d /tmp/nginx/client_body /tmp/nginx/proxy \
+         /tmp/nginx/fastcgi /tmp/nginx/uwsgi /tmp/nginx/scgi
+sed "s/__PORT__/${PORT:-8080}/" /etc/nginx/rumo-site.conf.template > /tmp/nginx/conf.d/default.conf
+
 # Otimizações apenas em produção
 if [ "${APP_ENV}" = "production" ]; then
     echo "⚡ Aplicando otimizações de produção..."
     php artisan config:cache
     php artisan route:cache
-    php artisan view:cache
+    # (sem view:cache: a API só responde JSON e não tem resources/views —
+    #  o comando falhava e derrubava o container em produção)
     php artisan event:cache
 else
     echo "🔧 Modo desenvolvimento — limpando caches..."
@@ -56,5 +66,5 @@ else
     php artisan view:clear
 fi
 
-echo "✅ Container pronto. Iniciando PHP-FPM..."
+echo "✅ Container pronto. Iniciando PHP-FPM e nginx na porta ${PORT:-8080}..."
 exec "$@"

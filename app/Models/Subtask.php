@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Subtask extends Model
 {
@@ -18,17 +19,23 @@ class Subtask extends Model
         'completed',
         'order',
         'completed_at',
+        'done_criteria',
+        'skipped',
+        // Dificuldade sentida na etapa, opcional (ADR-019)
+        'difficulty',
     ];
 
     protected $casts = [
         'completed' => 'boolean',
+        'skipped' => 'boolean',
         'completed_at' => 'datetime',
         'estimated_time' => 'integer',
         'elapsed_time' => 'integer',
         'order' => 'integer',
     ];
 
-    public function task()
+    /** @return BelongsTo<Task, $this> */
+    public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
     }

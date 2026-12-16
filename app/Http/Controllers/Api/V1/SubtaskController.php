@@ -5,32 +5,28 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
 use App\Models\Subtask;
+use App\Models\Task;
 use App\Services\TaskProgressService;
-use Illuminate\Support\Facades\Gate;
+use App\Work\Batons;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class SubtaskController extends Controller
 {
-    protected $progressService;
+    public function __construct(private readonly TaskProgressService $progressService) {}
 
-    public function __construct(TaskProgressService $progressService)
-    {
-        $this->progressService = $progressService;
-    }
-
+    /**
+     * "Próxima etapa" (ADR-027): o tempo da etapa é a soma das sessões nela,
+     * nunca um número mandado pelo navegador. A etapa com o bastão de outra
+     * pessoa volta 409.
+     */
     public function tick(Request $request, Subtask $subtask)
     {
         Gate::authorize('update', $subtask->task);
 
-        $data = $request->validate([
-            'elapsed_time_increment' => 'nullable|integer'
-        ]);
+        $task = Batons::tick($subtask, $request->user());
+        $this->progressService->updateTaskProgress($task);
 
-        $task = $this->progressService->tickSubtask(
-            $subtask, 
-            $data['elapsed_time_increment'] ?? 0
-        );
-
-        return new TaskResource($task->load('subtasks'));
+        return new TaskResource($task->load(Task::RESOURCE_RELATIONS));
     }
 }

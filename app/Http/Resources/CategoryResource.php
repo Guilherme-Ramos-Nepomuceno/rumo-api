@@ -2,9 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin Category */
 class CategoryResource extends JsonResource
 {
     /**
@@ -20,6 +22,11 @@ class CategoryResource extends JsonResource
             'icon' => $this->icon,
             'color' => $this->color,
             'is_system' => $this->is_system,
+            'is_recovery' => $this->is_recovery,
+            'quadrant' => $this->quadrant,
+            // Arquivada some dos seletores, mas o nome continua no histórico (ADR-024)
+            'archived' => $this->archived_at !== null,
+            'tasks_count' => (int) ($this->tasks_count ?? 0),
         ];
     }
 }

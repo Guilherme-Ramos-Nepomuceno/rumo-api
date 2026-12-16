@@ -1,0 +1,4 @@
+#!/bin/sh
+# ADR-021: confere a mensagem antes de gravar o commit.
+# Ligar uma vez por clone: git config core.hooksPath .githooks
+exec node scripts/check-commits.mjs --mensagem "$1"

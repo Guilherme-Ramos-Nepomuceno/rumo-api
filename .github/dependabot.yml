@@ -1,0 +1,25 @@
+# ADR-022 (no rumo, docs/adr): o Dependabot só abre PR de correção de
+# segurança (alertas e correções ligados no GitHub). Atualização de versão
+# comum fica desligada (limite 0), mas a configuração abaixo vale também
+# para as de segurança. O prefixo põe o assunto no formato do ADR-021,
+# senão o CI recusa o PR: "chore(deps): bump laravel/framework from ...".
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: ci
+      include: scope

@@ -29,10 +29,10 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->enum('status', ['pending', 'in-progress', 'paused', 'completed'])->default('pending');
             $table->enum('importance', [
-                'urgent-important', 
-                'not-urgent-important', 
-                'urgent-not-important', 
-                'not-urgent-not-important'
+                'urgent-important',
+                'not-urgent-important',
+                'urgent-not-important',
+                'not-urgent-not-important',
             ])->default('not-urgent-not-important');
             $table->enum('expected_difficulty', ['very-easy', 'easy', 'medium', 'hard', 'very-hard'])->nullable();
             $table->enum('actual_difficulty', ['very-easy', 'easy', 'medium', 'hard', 'very-hard'])->nullable();
@@ -40,8 +40,9 @@ return new class extends Migration
             $table->integer('actual_satisfaction')->nullable();
             $table->integer('progress')->default(0);
             $table->integer('order')->default(0);
-            $table->dateTime('start_date');
-            $table->dateTime('end_date');
+            // nullable: mesmo schema final de 2024_01_01_000001_make_task_dates_nullable
+            $table->dateTime('start_date')->nullable();
+            $table->dateTime('end_date')->nullable();
             $table->time('start_time')->nullable();
             $table->time('end_time')->nullable();
             $table->integer('estimated_time')->default(0); // em segundos

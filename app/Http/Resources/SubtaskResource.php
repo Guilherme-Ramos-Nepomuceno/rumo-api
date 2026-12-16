@@ -2,9 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Subtask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin Subtask */
 class SubtaskResource extends JsonResource
 {
     /**
@@ -20,6 +22,8 @@ class SubtaskResource extends JsonResource
             'estimated_time' => $this->estimated_time,
             'elapsed_time' => $this->elapsed_time,
             'completed' => $this->completed,
+            'skipped' => (bool) $this->skipped,
+            'difficulty' => $this->difficulty,
             'order' => $this->order,
         ];
     }

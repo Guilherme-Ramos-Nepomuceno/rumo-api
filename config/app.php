@@ -55,6 +55,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Endereço do front, para os links que saem por e-mail (convite e resumo
+    | dos avisos, ADR-026). Sem barra no fim.
+    */
+
+    'front_url' => rtrim((string) env('FRONT_URL', 'http://localhost:3100'), '/'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
@@ -66,6 +73,10 @@ return [
     */
 
     'timezone' => 'UTC',
+
+    // Fuso usado para agrupar datas por dia quando o front não manda o
+    // header X-Timezone (os horários continuam gravados em UTC)
+    'user_timezone' => env('APP_USER_TIMEZONE', 'America/Sao_Paulo'),
 
     /*
     |--------------------------------------------------------------------------

@@ -2,6 +2,10 @@
 # rumo-api — Multi-stage Dockerfile
 # Base: php:8.5-fpm-alpine (lightest official image)
 # PHP 8.5 — Stable desde 20/11/2025 | Suporte ativo até 31/12/2027
+#
+# Um único container com PHP-FPM + nginx, ouvindo HTTP na porta $PORT
+# (o Render define; local = 8080). O stage final é o de produção — o Render
+# builda o último stage do arquivo.
 # =============================================================================
 
 # ─── Stage 1: Composer dependencies ─────────────────────────────────────────
@@ -39,6 +43,7 @@ RUN apk update && apk add --no-cache \
         autoconf \
         # Bibliotecas de sistema
         curl \
+        nginx \
         unzip \
         libzip-dev \
         libpng-dev \
@@ -108,19 +113,27 @@ RUN mkdir -p storage/logs storage/framework/cache \
     && chmod -R 775 storage bootstrap/cache \
     && chown -R www:www storage bootstrap/cache
 
+# ── nginx no mesmo container (sem root: pid, temporários e logs fora de /var)
+COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY docker/nginx/default.conf /etc/nginx/rumo-site.conf.template
+RUN mkdir -p /var/lib/nginx /var/log/nginx /run/nginx \
+    && chown -R www:www /var/lib/nginx /var/log/nginx /run/nginx
+
 # ── Entrypoint: roda otimizações em runtime (precisa do .env) ─────────────
 COPY --chown=www:www docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY --chown=www:www docker/start-web.sh /usr/local/bin/start-web.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/start-web.sh
 
 USER www
 
-EXPOSE 9000
+ENV PORT=8080
+EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-    CMD php-fpm -t 2>/dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/up" > /dev/null || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["php-fpm"]
+CMD ["/usr/local/bin/start-web.sh"]
 
 # ─── Stage 3: Development (com extras de debug) ───────────────────────────
 FROM production AS development
@@ -154,5 +167,7 @@ RUN echo "opcache.validate_timestamps=1" >> /usr/local/etc/php/conf.d/opcache.in
 
 USER www
 
+CMD ["/usr/local/bin/start-web.sh"]
 
-CMD ["php-fpm"]
+# ─── Stage final: produção (é o que o Render builda) ─────────────────────
+FROM production AS release
